@@ -1,0 +1,126 @@
+# VapeStockHub 全面重构执行开发方案与后期规划
+
+> **文档角色**：本项目当前唯一对齐基线（SSOT）。涵盖 **架构决策、三阶段开发执行清单、Agent 自动化 Skill 与 SOP 体系、SEO 关键词矩阵、运营增长闭环与 MVP 结案标准**。
+> **更新日期**：2026-12-08
+> **北极星指标**：**每周有效 B2B 询盘数（Valid Inquiries / Week）**
+
+---
+
+## 1. 战略定调与核心架构决策（已拍板）
+
+### 1.1 站点定位升级
+- **旧定位问题**：视觉与结构偏传统 B2B 商务展示官网，且现网 43 条库存全为 `sold`（0 条在售），缺乏清仓尾货“快、低价、稀缺、实时流动”的紧迫感。
+- **新定位**：**Live Vape Clearance & Closeout Stock Desk（全球电子烟尾货清仓实时看板）**。
+- **首屏 3 秒心智**：访客打开首页，无需翻页即可立刻看到：① 这里是电子烟清仓尾货资源池；② 当前最新上架了什么品牌/型号、现货数量、参考价或控盘询价状态、所在仓库；③ 货走得很快（真实上架时效 + 近期售罄动态），点击即连 Telegram / WhatsApp 抢货。
+
+### 1.2 双模式价格与视觉锚点体系（商业规则）
+| 货盘类型 | 业务含义 | 卡片第一视觉锚点 | 视觉标签示例 |
+| --- | --- | --- | --- |
+| **公开价货盘（Public Price）** | 价格有冲击力、用来吸引点击和快速筛选的清仓货 | **放大高亮单价数字**（如 `$1.85 / pc`） | `URGENT CLEARANCE` / `UNDER $3` |
+| **控盘询价货盘（Contact for Price）** | 有掌控权、利润空间好、适合深入谈量议价的一手大货 | **现货规模 + 仓库 + 独家直供感**（绝不呈现“残缺感”） | `DIRECT LOT · INQUIRY PRICE` / `26,900 pcs · US Stock` |
+| **快速询盘货盘（Availability on Request）** | 有可靠上游货源消息但暂无完整口味表，抢先上线接单与抢 SEO 收录 | **品牌型号 + 核心参数 + 实时查货 CTA** | `FRESH SOURCE · CHECK STOCK` |
+
+### 1.3 信息架构与分类页取舍（Taxonomy）
+| 维度 | 前台导航与首页露出 | 卡片主信息 | SEO 路由策略 | 决策原因 |
+| --- | --- | --- | --- | --- |
+| **`Market`（主推市场）** | **彻底撤除** | **撤除**（后台仅作可选备注） | 路由 `/market/[slug]` 静默保留不报 404，不给主权重 | 尾货跨区套利普遍，标市场反而劝退买家；Semrush 实测区域词搜索量接近 0 |
+| **`Warehouse`（货仓位置）** | **全面提权**（首页快捷筛选 + 列表主筛选项） | **核心高亮字段**（如 `US Warehouse` / `EU` / `Shenzhen`） | 某仓达到 `>= 5` 条在售货盘后开启 `/warehouse/[slug]` | 买家最关心货在哪；`eu warehouse vapes` / `vape warehouse usa` 均为 KD 0 蓝海词 |
+| **`Brand`（品牌）** | 精简保留入口（顶部轻导航 + 首页紧凑品牌胶囊） | 核心字段 | **保留并强化 `/brand/[slug]`** | B 端精准高转化词（`geek bar wholesale` 1900、`lost mary wholesale` 140 等） |
+| **`Price Range`（价格带）** | 首页/导航收敛为 **`Clearance (<$3)`** 快捷入口 | 价格锚点 | **保留并强化 `/price/under-3`** | 承接全站最大蓝海清仓词（`cheap disposable vapes` 2400、`clearance disposable vapes` KD 0） |
+| **历史售罄库存（`sold`）** | 首页不铺大卡片（仅顶部跑马灯/极简成交条）；列表页沉入 `Past Deals` Tab | 明确 `Sold Out` 灰色态 | **永久保留 200 状态、canonical 与 Sitemap**；详情页首屏置顶“在售平替推荐” | 保住历史型号词 SEO 流量，并转化为当前在售货盘或定制寻货询盘 |
+
+---
+
+## 2. 分阶段执行开发方案（3 Steps）
+
+### Step 1：清理止血、补齐底层能力、建立 Agent-First 入库 Skill 与恢复活货
+
+> **目标**：终结“工作区混乱 + 线上 0 在售”状态，把从原料到草稿的时间压缩到 **2 分钟以内**，为后续 UI 改版和流量恢复提供真实活货弹药。
+
+#### 1A. 工作区剥离与底层能力收口
+- **安全归档暂缓代码**：将未发布且存在保密边界待审的 Feishu 同步 & DeepSeek 后台代码完整保存到独立本地分支 `archive/deferred-feishu-deepseek`，保持主干干净。
+- **整理并验证 Step 1A 可上线功能包**：
+  - 本地私有主图上传与受控读取接口（`supabase/migrations/20261105120000_add_inventory_main_image_bucket.sql`、`src/app/images/inventory-media/[key]/route.ts`、`src/lib/inventory-main-image.ts`）
+  - 快速库存询盘模式 `stock_mode: 'on_request'`（`supabase/migrations/20261106120000_add_inventory_stock_mode.sql`、`src/lib/inventory-lifecycle.ts`、`src/lib/inventory-entry.ts`）
+  - 整份 JSON 粘贴辅助（`src/components/inventory/InventoryEntryPaste.tsx`、`src/lib/inventory-entry-paste.ts`）
+- **质量门禁**：全量 `npm run lint`、`npx tsc --noEmit`、单元测试（`scripts/test-*.test.ts`）与 `npm run build` 全部通过。
+- **生产部署顺序**：先在 Supabase 生产环境应用 `20261105120000` 与 `20261106120000` 两条 SQL 迁移，再推送部署应用代码。
+
+#### 1B. 专属 Agent Skill + 受控一键入库脚本 + 唯一精简 SOP
+- **项目级 Skill**：`.agents/skills/vape-stock-intake/SKILL.md`
+  - **路径 A（标准清仓清单）**：多模态读图/读表 -> 提取口味×数量、拆规格、合并同规格重复项、核对总计差异 -> 查官方参数（未知留空）+ 选干净主图 -> 生成 SEO 字段 + 脱敏公开说明 + Telegram/WhatsApp 分发文案。
+  - **路径 B（快速询盘 `on_request`）**：凭品牌/型号快速核实官方参数与主图 -> 按 `on_request` 模式入草稿并出分发文案。
+  - **路径 C（状态与补货更新）**：改价、标 `sold` 售罄、同款新批次补货复用原 URL。
+  - **安全铁律**：供应商、底价、原图/OCR 原文绝不公开；价格/MOQ/差异必须人工确认；脚本硬编码只允许写入 `status = 'draft'`，人工在后台预览后点 Publish。
+- **受控入库脚本**：`scripts/intake-draft.ts`
+  - 支持 `--dry-run` 校验与 `--commit` 写入；复用后台同等校验规则；自动上传主图至私有桶 `inventory-main-images`，写入 `inventory` 表为 `draft`，输出后台编辑链接与 TG/WA 分发文案。
+- **精简 SOP**：重写 `docs/INVENTORY_ENTRY_SOP.md` 为唯一手册，并同步更新 `AGENTS.md`。
+
+#### 1C. 首批真实活货上线 & MVP 收尾闭环
+- 用新 Skill 跑通 **3~5 条真实清仓新货**（覆盖公开价、控盘询价、快速询盘三种形态），完成生产后台人工发布与 `MVP_CLOSURE_CHECKLIST.md` P0 全链路验收。
+
+---
+
+### Step 2：首页 & 集合页“清仓紧迫感”改版 + 售罄页平替拦截改造
+
+#### 2A. 高保真交互 HTML 原型（先评审，后迁移）
+产出 2 套独立可交互 HTML 原型：
+- **方案 A — 「交易终端清仓板（Terminal Stock Desk）」**：顶部 Live Ticker + 极简 Hero（含搜索与指标条）+ 居中长条 Hot Drops 聚焦轮播 + 下方「卡片 / 高密度清单表」双视图切换。
+- **方案 B — 「快报闪清卡片流（Live Drop Feed）」**：更强调商品视觉冲击、紧迫标签与双模式价格锚点对比 + 移动端优先的悬浮联系栏。
+
+#### 2B. 首页正式迁移（`src/app/page.tsx` 等）
+- 精简导航栏为 `Live Stock` · `Clearance (<$3)` · `Brands` · `Guides` · `Telegram`（撤掉 `Markets`）。
+- 顶部 Live Stock Ticker（真实上新时间 + 近期售罄动态，不做假倒计时）。
+- Hero 压缩，嵌入实时货盘指标 + 快速搜索 + `Join Daily Clearance Channel` + 紧凑快捷胶囊（`Under $3` + 热门仓 + 热门品牌）。
+- 居中长条 Hot Clearance 聚焦轮播（平滑切换、悬停暂停、兼容 `prefers-reduced-motion`）。
+- 升级 `InventoryCard` 支持双模式价格视觉（公开价大数字 vs 控盘直供独家标签）与首页「卡片 / 清单表」切换；首页不再大块展示 6 张 `Past stock`。
+
+#### 2C. 集合页过渡调整
+- `/inventory` 增加状态 Tab（`Available Now` / `On Request` / `Past Deals`），默认只看活货；筛选栏去 `Market`、提 `Warehouse`。
+- `/brand/[slug]`、`/price/[slug]` 同步新卡片视觉与 `Past Deals` 分区，保持 SEO 阈值与 canonical。
+- `/market` 静默保留路由兼容，退出现网主导航。
+
+#### 2D. 售罄详情页“平替拦截” + 移动端 CRO
+- 优化 `relatedItems` 匹配逻辑（同品牌在售 -> 同品类/相近口数在售 -> 最新急清在售，彻底去除 `market` 依赖）。
+- 售罄详情页将 **「Available Alternatives Right Now」** 提至首屏下方第一视觉位，升级寻货 CTA 文案。
+- 新增移动端底部悬浮询盘栏（Sticky Mobile Bar）。
+
+---
+
+### Step 3：SEO 流量突破、内容扩量与站外私域闭环
+
+#### 3A. SEO 关键词布局与页面分工矩阵
+| 页面类型 | 主攻关键词方向 | 核心优化动作 |
+| --- | --- | --- |
+| `/` | `wholesale disposable vapes`, `vape clearance stock`, `bulk disposable vapes` | 保持活跃上新信号、实时库存摘要与核心内链 |
+| `/inventory` | `wholesale disposable vapes in bulk`, `closeout vape stock` | 默认展活货；带参数 URL `noindex`，纯净路径承接权重 |
+| `/price/under-3` | `cheap disposable vapes` (US 2400), `clearance disposable vapes` (KD 0) | 强化清仓定位文案、低价活货置顶、采购 FAQ |
+| `/brand/[slug]` | `{brand} wholesale`, `{brand} bulk`, `{brand} wholesale price` | 重点品牌持续上货达标索引 |
+| `/inventory/[slug]` | `{brand} {model} wholesale`, `{brand} {model} bulk price` | 标准货盘 + `on_request` 快速扩充长尾；售罄页首屏平替转化 |
+| `/blog/[slug]` | `geek bar alternative` (US 590, KD 5), `vape closeout guide` | 开启 `indexable: true`，正文嵌入当前在售清仓卡片与 TG 入口 |
+| `/warehouse/[slug]` | `eu warehouse vapes` (KD 0), `vape warehouse usa` (KD 0) | 单仓累计 `>= 5` 条在售货盘即上线 |
+
+#### 3B. 激活博客内容引擎
+- 改造博客详情页支持动态嵌入关联在售库存卡片。
+- 首批优先上线 5 篇高意图 B2B 指南（含现有 Geek Bar Alternatives 完善转正）。
+
+#### 3C. 私域复购闭环与站外引流
+- **一货三发**（由 `vape-stock-intake` Skill 自动同步产出）：网站页 + Telegram 公开清仓频道快报 + WhatsApp 广播简版。
+- 全站挂载 **「Join Daily Clearance Channel」** 沉淀老买家。
+- 联动现有电子烟垂类站群做合规交叉导流。
+
+---
+
+## 3. 30 / 60 / 90 天里程碑与运营节奏
+
+| 周期 | 核心目标 | 验收标准 |
+| --- | --- | --- |
+| **第 1–2 周** | 完成 Step 1 上线 + 入库 Skill 跑通 + 3~5 条活货上线；定稿 Step 2 原型 | 线上活货 `>= 5` 条；单条上新 `< 3 分钟`；MVP P0 闭环 |
+| **第 3–4 周** | Step 2 首页/集合页/售罄平替改造正式上线 + 首批 3 篇博客上线 | 全端验收无回归；TG 清仓频道同步稳定更新 |
+| **第 2 个月** | 每周保持 `3–5` 条真实货盘滚动上新 + 站群交叉导流 | 累计有效货盘页 `>= 80`；GSC 曝光与点击环比恢复 |
+| **第 3 个月** | 视单仓体量开启 `/warehouse/[slug]`；复盘有效询盘与 Phase 2 评估 | 稳定每周有效询盘；评估 VIP 清单/卖家入驻等 Phase 2 能力 |
+
+### 工程与安全长期红线
+- 生产数据库保持私有定期备份（绝不上传公开仓库）；
+- 公开读路径只走 `public_inventory` 脱敏视图；
+- 坚持 **“人审发布、Agent 干脏活”**，任何自动化脚本禁止跳过人工确认直接发布 `active`。

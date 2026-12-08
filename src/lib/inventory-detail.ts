@@ -83,7 +83,7 @@ export function buildInventoryBreakdown(item: ManifestItem): InventoryBreakdown 
       }
     } catch { return null }
   }
-  if (!item.description?.trim() || !Number.isSafeInteger(item.quantity) || item.quantity < 0) return null
+  if (!item.description?.trim() || item.quantity === null || !Number.isSafeInteger(item.quantity) || item.quantity < 0) return null
 
   const lines = item.description.replace(/\r\n?/g, '\n').split('\n').map((line) => line.trim())
   const notes: string[] = []

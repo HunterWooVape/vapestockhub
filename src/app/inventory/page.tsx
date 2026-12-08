@@ -1,5 +1,5 @@
 import { getPublicInventory } from '@/lib/public-inventory'
-import { sortInventoryByAvailability } from '@/lib/inventory-lifecycle'
+import { inventoryAvailabilityRank, isAvailableStock, isStockOnRequest } from '@/lib/inventory-lifecycle'
 import { getTrackedContactHref } from '@/lib/site'
 import InventoryCard from '@/components/inventory/InventoryCard'
 import {
@@ -230,13 +230,13 @@ export default async function InventoryPage({
     ? resolveFacetLabelBySlug((facetOptions ?? []).map((item) => item.warehouse_location), warehouseSlug) ?? undefined
     : undefined
 
-  const filteredItems = sortInventoryByAvailability(facetOptions)
+  const filteredItems = facetOptions
     .filter((item) => !brandSlug || (brand && item.brand === brand))
     .filter((item) => !warehouseSlug || (warehouse && item.warehouse_location === warehouse))
     .filter((item) => inventoryMatchesSearchQuery(item, searchQuery))
     .filter((item) => !marketSlug || (market && inventoryTargetsFeaturedMarket(item, market)))
     .sort((left, right) => {
-      const statusOrder = Number(left.status === 'sold') - Number(right.status === 'sold')
+      const statusOrder = inventoryAvailabilityRank(left) - inventoryAvailabilityRank(right)
       if (statusOrder) return statusOrder
       if (sort === 'price_asc' || sort === 'price_desc') {
         if (left.price === null || right.price === null) {
@@ -248,7 +248,8 @@ export default async function InventoryPage({
       return right.created_at.localeCompare(left.created_at)
     })
 
-  const availableCount = filteredItems.filter((item) => item.status === 'active').length
+  const availableCount = filteredItems.filter(isAvailableStock).length
+  const onRequestCount = filteredItems.filter(isStockOnRequest).length
   const soldCount = filteredItems.filter((item) => item.status === 'sold').length
   const totalItems = filteredItems.length
   const totalPages = totalItems > 0 ? Math.ceil(totalItems / ITEMS_PER_PAGE) : 1
@@ -394,7 +395,7 @@ export default async function InventoryPage({
 
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8 border-b border-border pb-4">
           <div>
-            <p className="text-lg font-semibold">{availableCount} available · {soldCount} sold out</p>
+            <p className="text-lg font-semibold">{availableCount} available{onRequestCount > 0 && ` · ${onRequestCount} on request`} · {soldCount} sold out</p>
             <p className="text-sm text-muted mt-1">
               {totalItems} listings
             </p>
@@ -409,7 +410,7 @@ export default async function InventoryPage({
           </div>
         </div>
 
-        {availableCount === 0 && (
+        {availableCount === 0 && onRequestCount === 0 && (
           <div className="mb-8 rounded-xl border border-teal-DEFAULT/25 bg-surface p-6">
             <h2 className="text-lg font-semibold">Request stock</h2>
             <p className="mt-2 text-sm text-muted">Send your model, quantity and warehouse requirements.</p>

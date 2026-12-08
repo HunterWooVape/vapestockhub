@@ -126,6 +126,7 @@ export const inventoryQualityMessages = {
   'product-type-required': 'Product type is required before publishing.',
   'price-invalid': 'Price must be greater than 0 before publishing.',
   'quantity-invalid': 'Quantity must be greater than 0 before publishing.',
+  'model-required': 'Model is required when stock availability is on request.',
   'market-or-warehouse-required': 'Add at least one of market or warehouse location before publishing.',
   'slug-invalid': 'Slug must use lowercase letters, numbers, and hyphens only.',
   'description-required': 'Description is required before publishing.',
@@ -490,6 +491,8 @@ export function getInventoryQualityReport(
   options?: {
     knownBrands?: string[]
     knownMarkets?: string[]
+    stockMode?: 'detailed' | 'on_request'
+    modelName?: string | null
   }
 ) {
   const blockingIssues: InventoryQualityCode[] = []
@@ -517,11 +520,13 @@ export function getInventoryQualityReport(
     blockingIssues.push('pricing-mode-required')
   }
 
-  if (values.pricingMode === 'exact_price' && values.price <= 0) {
+  const onRequest = options?.stockMode === 'on_request'
+  if (!onRequest && values.pricingMode === 'exact_price' && values.price <= 0) {
     blockingIssues.push('price-invalid')
   }
 
-  if (values.quantity <= 0) {
+  if (onRequest && !options?.modelName?.trim()) blockingIssues.push('model-required')
+  if (!onRequest && values.quantity <= 0) {
     blockingIssues.push('quantity-invalid')
   }
 
@@ -546,7 +551,7 @@ export function getInventoryQualityReport(
     warnings.push('title-too-promotional')
   }
 
-  if (!values.flavor.trim()) {
+  if (!onRequest && !values.flavor.trim()) {
     warnings.push('flavor-missing')
   }
 
@@ -554,7 +559,7 @@ export function getInventoryQualityReport(
     warnings.push('pricing-note-recommended-inquiry-only')
   }
 
-  if (values.moq > 0 && values.quantity > 0 && values.moq > values.quantity) {
+  if (!onRequest && values.moq > 0 && values.quantity > 0 && values.moq > values.quantity) {
     warnings.push('moq-exceeds-quantity')
   }
 

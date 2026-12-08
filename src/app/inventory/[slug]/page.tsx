@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation'
 import InventoryDetailView from '@/components/inventory/InventoryDetailView'
 import { type InventoryRecord, toSlug } from '@/lib/inventory'
 import { buildInventoryJsonLd, buildInventoryMetadataDescription } from '@/lib/inventory-seo'
+import { isAvailableStock } from '@/lib/inventory-lifecycle'
 import { getPublicInventory } from '@/lib/public-inventory'
 import { siteConfig } from '@/lib/site'
 
@@ -84,7 +85,7 @@ export default async function InventoryDetailPage({
 
   const brandSlug = toSlug(item.brand)
   const relatedItems = (await getPublicInventory())
-    .filter((other) => other.status === 'active' && other.id !== item.id)
+    .filter((other) => isAvailableStock(other) && other.id !== item.id)
     .filter((other) => toSlug(other.brand) === brandSlug || (item.market && toSlug(other.market) === toSlug(item.market)))
     .sort((left, right) => right.created_at.localeCompare(left.created_at))
     .slice(0, 3)

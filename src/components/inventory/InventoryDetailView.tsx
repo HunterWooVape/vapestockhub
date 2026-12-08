@@ -8,7 +8,7 @@ import InventoryDetailNavigation from '@/components/inventory/InventoryDetailNav
 import InventoryStockBreakdown from '@/components/inventory/InventoryStockBreakdown'
 import { buildInventoryImageAlt, getInventoryImageSrc, hasRealInventoryImage, toSlug, type InventoryRecord } from '@/lib/inventory'
 import { buildInventoryBreakdown } from '@/lib/inventory-detail'
-import { buildInventoryInquiry, formatVerifiedDate, hasPublicPrice, isSoldOut, needsAvailabilityConfirmation } from '@/lib/inventory-lifecycle'
+import { buildInventoryInquiry, formatVerifiedDate, hasPublicPrice, isSoldOut, isStockOnRequest, needsAvailabilityConfirmation } from '@/lib/inventory-lifecycle'
 import { getInventoryFeaturedMarkets } from '@/lib/inventory-markets'
 import { publicMoq } from '@/lib/inventory-public-fields'
 
@@ -22,17 +22,19 @@ function FactRows({ facts }: { facts: Fact[] }) {
 
 export default function InventoryDetailView({ item, relatedItems }: { item: InventoryRecord; relatedItems: InventoryRecord[] }) {
   const soldOut = isSoldOut(item)
+  const onRequest = isStockOnRequest(item)
+  const shownQuantity = onRequest ? null : item.quantity
   const reconfirm = needsAvailabilityConfirmation(item)
   const publicPrice = hasPublicPrice(item)
   const verifiedDate = formatVerifiedDate(item.last_verified_at)
   const hasRealImage = hasRealInventoryImage(item.images)
-  const breakdown = buildInventoryBreakdown(item)
+  const breakdown = onRequest ? null : buildInventoryBreakdown(item)
   const flavorList = [...new Set((item.flavor ?? '').split(',').map((flavor) => flavor.trim()).filter(Boolean))]
   const featuredMarkets = getInventoryFeaturedMarkets(item)
   const primaryMarketLabel = featuredMarkets[0] ?? (item.market && toSlug(item.market) !== 'global' ? item.market : '')
   const marketSlug = primaryMarketLabel ? toSlug(primaryMarketLabel) : ''
   const brandSlug = toSlug(item.brand)
-  const hasStockBreakdown = Boolean(breakdown || flavorList.length)
+  const hasStockBreakdown = !onRequest && Boolean(breakdown || flavorList.length)
   const sourceText = item.entry_version === 1 ? null : item.description?.trim() ? item.description : null
   const pricingNote = publicPrice ? item.pricing_note?.trim() : null
   const stockText = item.entry_version === 1 ? item.stock_notes : breakdown ? breakdown.notes : sourceText
@@ -97,10 +99,10 @@ export default function InventoryDetailView({ item, relatedItems }: { item: Inve
           <div className="flex flex-wrap items-center justify-between gap-3">
             {item.brand && <span className="text-[11px] font-semibold uppercase tracking-[.18em] text-teal-DEFAULT">{item.brand}</span>}
             <div className="flex flex-wrap gap-2">
-              <span className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[10px] font-medium ${soldOut ? 'border-muted/25 bg-background/60 text-muted' : reconfirm ? 'border-amber-400/25 bg-amber-400/5 text-amber-200' : 'border-teal-DEFAULT/25 bg-teal-DEFAULT/5 text-teal-DEFAULT'}`}>
-                {soldOut && <Archive className="size-3.5" aria-hidden="true" />}{soldOut ? 'Sold out' : reconfirm ? 'Availability to reconfirm' : 'Active stock'}
+              <span className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[10px] font-medium ${soldOut ? 'border-muted/25 bg-background/60 text-muted' : onRequest || reconfirm ? 'border-amber-400/25 bg-amber-400/5 text-amber-200' : 'border-teal-DEFAULT/25 bg-teal-DEFAULT/5 text-teal-DEFAULT'}`}>
+                {soldOut && <Archive className="size-3.5" aria-hidden="true" />}{soldOut ? 'Sold out' : onRequest ? 'Availability on Request' : reconfirm ? 'Availability to reconfirm' : 'Active stock'}
               </span>
-              {!soldOut && !reconfirm && item.is_featured && <span className="rounded-md border border-teal-DEFAULT/25 bg-teal-DEFAULT/10 px-2.5 py-1.5 text-[10px] font-medium text-teal-DEFAULT">Featured</span>}
+              {!soldOut && !onRequest && !reconfirm && item.is_featured && <span className="rounded-md border border-teal-DEFAULT/25 bg-teal-DEFAULT/10 px-2.5 py-1.5 text-[10px] font-medium text-teal-DEFAULT">Featured</span>}
             </div>
           </div>
           <h1 id="product-title" className="mt-4 break-words text-[30px] font-semibold leading-[1.12] tracking-[-.035em] sm:text-[38px]">{item.title}</h1>
@@ -108,14 +110,14 @@ export default function InventoryDetailView({ item, relatedItems }: { item: Inve
         </div>
         <InventoryDetailImage src={getInventoryImageSrc(item.images)} alt={buildInventoryImageAlt({ title: item.title, brand: item.brand, productType: item.product_type, hasRealImage })} caption={item.title} hasRealImage={hasRealImage} />
         <div className="flex min-w-0 flex-col px-5 py-6 sm:px-8 sm:py-8 md:col-start-2 md:row-start-2 md:pt-6">
-          <div className={`grid gap-4 border-y border-border py-5 ${publicPrice ? 'grid-cols-[1.15fr_1fr]' : 'grid-cols-1'}`}>
-            <div className="min-w-0"><p className="text-[10px] text-muted">{soldOut ? 'Original lot quantity' : 'Listed stock'}</p><p className="mt-2 break-words text-[27px] font-semibold leading-none tracking-tight tabular-nums sm:text-[32px]">{format(item.quantity)} <span className="text-xs font-normal tracking-normal text-muted">{breakdown?.unit ?? 'pcs'}</span></p></div>
+          {(shownQuantity !== null || publicPrice) && <div className={`grid gap-4 border-y border-border py-5 ${publicPrice ? 'grid-cols-[1.15fr_1fr]' : 'grid-cols-1'}`}>
+            {shownQuantity !== null && <div className="min-w-0"><p className="text-[10px] text-muted">{soldOut ? 'Original lot quantity' : 'Listed stock'}</p><p className="mt-2 break-words text-[27px] font-semibold leading-none tracking-tight tabular-nums sm:text-[32px]">{format(shownQuantity)} <span className="text-xs font-normal tracking-normal text-muted">{breakdown?.unit ?? 'pcs'}</span></p></div>}
             {publicPrice && <div className="min-w-0 border-l border-border pl-5" data-public-price><p className="text-[10px] text-muted">{soldOut ? 'Previous unit price' : 'Wholesale price'}</p><p className="mt-2 break-words text-[27px] font-semibold leading-none tracking-tight tabular-nums sm:text-[32px]">${item.price!.toFixed(2)}</p></div>}
-          </div>
+          </div>}
           {summaryFacts.length > 0 && <dl className="mt-5 grid grid-cols-2 gap-x-5 gap-y-5 text-sm">{summaryFacts.map((fact) => <div key={fact.label} className="min-w-0"><dt className="text-[10px] text-muted">{fact.label}</dt><dd className="mt-2 break-words font-medium">{fact.value}</dd></div>)}</dl>}
-          {!publicPrice && <p className="mt-5 text-sm font-medium">{item.pricing_mode === 'inquiry_only' ? 'Pricing on request' : soldOut ? 'Price on inquiry' : 'Contact for price'}</p>}
+          {!onRequest && !publicPrice && <p className="mt-5 text-sm font-medium">{item.pricing_mode === 'inquiry_only' ? 'Pricing on request' : soldOut ? 'Price on inquiry' : 'Contact for price'}</p>}
           {soldOut ? <p className="mt-5 border-l-2 border-muted/40 pl-3 text-xs leading-6 text-muted">This lot is sold out. Ask about restock or alternative stock.</p> : reconfirm ? <p className="mt-5 border-l-2 border-amber-400/40 pl-3 text-xs leading-6 text-muted">Availability to reconfirm. Contact us for current quantities and terms.</p> : null}
-          <div className="mt-6"><ContactButtons compact sourcePageType="inventory" sourcePageSlug={item.slug} itemSlug={item.slug} primaryLabel={soldOut ? 'Ask about restock via Telegram' : 'Request quote via Telegram'} message={buildInventoryInquiry(item)} /></div>
+          <div className="mt-6">{onRequest && <p className="mb-2 text-sm font-semibold">Request Stock Details</p>}<ContactButtons compact sourcePageType="inventory" sourcePageSlug={item.slug} itemSlug={item.slug} primaryLabel={soldOut ? 'Ask about restock via Telegram' : onRequest ? 'Request stock details via Telegram' : 'Request quote via Telegram'} message={buildInventoryInquiry(item)} /></div>
           {verifiedDate && <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-muted"><Clock3 className="size-3.5 shrink-0" aria-hidden="true" /><span>{soldOut ? 'Original lot last confirmed' : 'Last confirmed'}</span><span className="ml-auto tabular-nums">{verifiedDate}</span></p>}
         </div>
       </section>

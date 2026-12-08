@@ -1,4 +1,4 @@
-import type { InventoryRecord } from './inventory'
+import type { InventoryRecord, InventoryStockMode } from './inventory'
 import { readProductParameters, readStockRows, stockInteger, stockTotal } from './stock-entry'
 import { toSlug } from './inventory'
 
@@ -18,7 +18,10 @@ export function readInventoryEntry(data: FormData, current?: InventoryRecord | n
   }
   const stockRows = readStockRows(JSON.parse(text('stock_rows', 500000) || '[]'))
   const parameters = readProductParameters(JSON.parse(text('product_parameters', 50000) || '[]'))
-  const quantity = numeric('quantity') ?? 0
+  const stockMode = text('stock_mode') || current?.stock_mode || 'detailed'
+  if (stockMode !== 'detailed' && stockMode !== 'on_request') throw new Error('库存模式无效。')
+  const stock_mode: InventoryStockMode = stockMode
+  const quantity = numeric('quantity') ?? (stockMode === 'on_request' ? null : 0)
   if (stockRows.length && stockTotal(stockRows) !== quantity) throw new Error('明细合计与总量不一致，请先核对。')
   const rawPrice = text('price')
   const price = rawPrice ? Number(rawPrice) : null
@@ -39,7 +42,7 @@ export function readInventoryEntry(data: FormData, current?: InventoryRecord | n
     title, slug: current?.slug || slugValue || toSlug(title), brand: text('brand', 150),
     product_type: text('product_type', 100), model_name: text('model_name', 150) || null,
     product_highlight: text('product_highlight', 250) || null,
-    price, quantity, moq, moq_public: data.get('moq_public') === 'on',
+    price, quantity, stock_mode, moq, moq_public: data.get('moq_public') === 'on',
     pricing_mode: price === null ? 'inquiry_only' as const : 'exact_price' as const,
     pricing_note: text('pricing_note', 5000) || null,
     contact_visibility: data.get('contact_visibility') === 'public' ? 'public' as const : 'contact_required' as const,
@@ -58,12 +61,16 @@ export function readInventoryEntry(data: FormData, current?: InventoryRecord | n
   }
 }
 
-export function inventoryPublishIssues(item: Pick<InventoryRecord, 'title' | 'brand' | 'product_type' | 'quantity' | 'images'>) {
+export function inventoryPublishIssues(item: Pick<InventoryRecord, 'title' | 'brand' | 'product_type' | 'quantity' | 'images' | 'model_name' | 'stock_mode'>) {
   const issues: string[] = []
   if (!item.title.trim()) issues.push('请填写标题。')
   if (!item.brand.trim()) issues.push('请填写品牌。')
   if (!item.product_type.trim()) issues.push('请选择产品类型。')
-  if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) issues.push('请填写大于 0 的库存总量。')
+  if (item.stock_mode === 'on_request') {
+    if (!item.model_name?.trim()) issues.push('库存需询问时，请填写型号。')
+  } else if (!Number.isSafeInteger(item.quantity) || (item.quantity ?? 0) <= 0) {
+    issues.push('请填写大于 0 的库存总量。')
+  }
   if (!item.images?.[0] || item.images[0].includes('placehold.co') || item.images[0] === '/images/inventory-placeholder.svg') issues.push('请提供一张真实主图。')
   return issues
 }

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 
 import { buildFeaturedMarketFacetsFromInventory, inventoryTargetsFeaturedMarket } from '@/lib/inventory-markets'
+import { isAvailableStock } from '@/lib/inventory-lifecycle'
 import { getPublicInventory } from '@/lib/public-inventory'
 import { siteConfig } from '@/lib/site'
 
@@ -39,7 +40,7 @@ export default async function MarketIndexPage() {
                   {market.label}
                 </h2>
                 <span className="rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-muted">
-                  {inventory.filter((item) => inventoryTargetsFeaturedMarket(item, market.label) && item.status === 'active').length} available · {inventory.filter((item) => inventoryTargetsFeaturedMarket(item, market.label) && item.status === 'sold').length} sold out
+                  {inventory.filter((item) => inventoryTargetsFeaturedMarket(item, market.label) && isAvailableStock(item)).length} available · {inventory.filter((item) => inventoryTargetsFeaturedMarket(item, market.label) && item.status === 'sold').length} sold out
                 </span>
               </div>
               <p className="text-muted">

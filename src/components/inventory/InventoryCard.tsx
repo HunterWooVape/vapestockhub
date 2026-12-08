@@ -4,7 +4,7 @@ import { ArrowUpRight, MapPin } from 'lucide-react'
 
 import { getInventoryFeaturedMarkets } from '@/lib/inventory-markets'
 import { buildInventoryImageAlt, getInventoryImageSrc, hasRealInventoryImage, type InventoryRecord } from '@/lib/inventory'
-import { hasPublicPrice, isSoldOut, needsAvailabilityConfirmation } from '@/lib/inventory-lifecycle'
+import { hasPublicPrice, isSoldOut, isStockOnRequest, needsAvailabilityConfirmation } from '@/lib/inventory-lifecycle'
 import { publicMoq } from '@/lib/inventory-public-fields'
 
 export interface InventoryItem {
@@ -20,7 +20,8 @@ export interface InventoryItem {
   pricing_mode: 'exact_price' | 'inquiry_only'
   pricing_note: string | null
   price: number | null
-  quantity: number
+  quantity: number | null
+  stock_mode?: InventoryRecord['stock_mode']
   moq: number | null
   moq_public?: boolean
   warehouse_location: string
@@ -35,7 +36,9 @@ export interface InventoryItem {
 
 export default function InventoryCard({ item, layout = 'grid' }: { item: InventoryItem; layout?: 'grid' | 'row' }) {
   const soldOut = isSoldOut(item)
-  const reconfirm = needsAvailabilityConfirmation({ status: item.status, last_verified_at: item.last_verified_at ?? null })
+  const onRequest = isStockOnRequest(item)
+  const reconfirm = needsAvailabilityConfirmation({ ...item, last_verified_at: item.last_verified_at ?? null })
+  const stockLabel = soldOut ? 'Sold out' : `${(item.quantity ?? 0).toLocaleString()} pcs`
   const isInquiryOnly = item.pricing_mode === 'inquiry_only'
   const hasRealImage = hasRealInventoryImage(item.images)
   const featuredMarkets = getInventoryFeaturedMarkets(item).slice(0, 2)
@@ -44,12 +47,12 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
     <>
       {soldOut ? (
         <span className="rounded-md border border-white/15 bg-background/95 px-2.5 py-1 text-[10px] font-semibold text-foreground">Sold out</span>
-      ) : reconfirm ? (
-        <span className="rounded-md border border-amber-400/30 bg-background/95 px-2.5 py-1 text-[10px] font-medium text-amber-200">Availability to reconfirm</span>
+      ) : onRequest || reconfirm ? (
+        <span className="rounded-md border border-amber-400/30 bg-background/95 px-2.5 py-1 text-[10px] font-medium text-amber-200">{onRequest ? 'Availability on Request' : 'Availability to reconfirm'}</span>
       ) : item.is_featured ? (
         <span className="rounded-md border border-teal-DEFAULT/30 bg-background/95 px-2.5 py-1 text-[10px] font-semibold text-teal-DEFAULT">Featured</span>
       ) : null}
-      {!soldOut && !reconfirm && item.is_urgent_clearance && (
+      {!soldOut && !onRequest && !reconfirm && item.is_urgent_clearance && (
         <span className="rounded-md bg-status-error px-2.5 py-1 text-[10px] font-bold text-background">Clearance</span>
       )}
     </>
@@ -76,13 +79,13 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
             <p className="mt-1 text-[11px] text-muted">{item.product_type}{item.market ? ` / ${item.market}` : ''}</p>
             <p className="mt-3 flex min-w-0 items-start gap-1.5 text-[11px] text-muted"><MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span className="break-words">{item.warehouse_location || 'On inquiry'}</span></p>
             {featuredMarkets.length > 0 && <p className="mt-2 text-[11px] text-muted">Featured for {featuredMarkets.join(', ')}</p>}
-            <div className="mt-3 grid max-w-xs grid-cols-2 gap-3 border-t border-border pt-3 tabular-nums">
-              <div><p className="text-[10px] text-muted">{soldOut ? 'Availability' : 'Available stock'}</p><p className="mt-1 text-sm font-semibold sm:text-base">{soldOut ? 'Sold out' : `${item.quantity.toLocaleString()} pcs`}</p></div>
+            {!onRequest && <div className="mt-3 grid max-w-xs grid-cols-2 gap-3 border-t border-border pt-3 tabular-nums">
+              <div><p className="text-[10px] text-muted">{soldOut ? 'Availability' : 'Available stock'}</p><p className="mt-1 text-sm font-semibold sm:text-base">{stockLabel}</p></div>
               {publicMoq(item) && <div><p className="text-[10px] text-muted">MOQ</p><p className="mt-1 text-sm font-semibold sm:text-base">{publicMoq(item)!.toLocaleString()}</p></div>}
-            </div>
+            </div>}
           </div>
           <div className="col-span-2 flex items-center justify-between gap-4 border-t border-border bg-background/25 px-4 py-3 md:col-span-1 md:flex-col md:items-start md:justify-center md:border-t-0 md:border-l md:px-5 md:py-5">
-            <div><p className="mb-1 text-[10px] text-muted">{soldOut ? 'Previous unit price' : 'Unit price'}</p>{price}</div>
+            {onRequest ? <span className="text-sm font-semibold">View details</span> : <div><p className="mb-1 text-[10px] text-muted">{soldOut ? 'Previous unit price' : 'Unit price'}</p>{price}</div>}
             <ArrowUpRight className="size-5 text-muted group-hover:text-teal-DEFAULT" aria-hidden="true" />
           </div>
         </Link>
@@ -104,9 +107,10 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
           <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]"><span className="font-bold uppercase tracking-widest text-teal-DEFAULT">{item.brand}</span>{item.market && <span className="text-muted">{item.market}</span>}</div>
           <h3 className="line-clamp-2 text-lg font-semibold leading-snug tracking-tight group-hover:text-teal-DEFAULT">{item.title}</h3>
           {featuredMarkets.length > 0 && <p className="line-clamp-2 text-xs text-muted">Featured for {featuredMarkets.join(', ')}</p>}
-          <div className="mt-auto flex items-end justify-between gap-3 border-t border-border pt-4">
+          <div className="mt-auto flex items-end justify-between gap-3 border-t border-border pt-4">{onRequest ? <span className="text-sm font-semibold">View details</span> : <>
             <div className="min-w-0"><p className="mb-1 text-[10px] text-muted">{soldOut ? 'Previous unit price' : 'Unit price'}</p>{price}</div>
-            <div className="shrink-0 text-right tabular-nums"><p className="mb-1 text-[10px] text-muted">{soldOut ? 'Availability' : 'Available stock'}</p><p className="text-sm font-semibold">{soldOut ? 'Sold out' : `${item.quantity.toLocaleString()} pcs`}</p>{(soldOut || publicMoq(item)) && <p className="mt-1 text-[10px] text-muted">{soldOut ? 'Restock / alternatives →' : `MOQ: ${publicMoq(item)!.toLocaleString()}`}</p>}</div>
+            <div className="shrink-0 text-right tabular-nums"><p className="mb-1 text-[10px] text-muted">{soldOut ? 'Availability' : 'Available stock'}</p><p className="text-sm font-semibold">{stockLabel}</p>{(soldOut || publicMoq(item)) && <p className="mt-1 text-[10px] text-muted">{soldOut ? 'Restock / alternatives →' : `MOQ: ${publicMoq(item)!.toLocaleString()}`}</p>}</div>
+          </>}
           </div>
         </div>
       </Link>

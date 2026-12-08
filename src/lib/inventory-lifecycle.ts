@@ -9,8 +9,20 @@ export function isSoldOut(item: Pick<InventoryRecord, 'status'>) {
   return item.status === 'sold'
 }
 
-export function hasPublicPrice(item: Pick<InventoryRecord, 'price' | 'contact_visibility' | 'pricing_mode'>) {
-  return item.contact_visibility === 'public' && item.pricing_mode === 'exact_price' && item.price !== null
+export function isStockOnRequest(item: Pick<InventoryRecord, 'stock_mode' | 'status'>) {
+  return item.stock_mode === 'on_request' && !isSoldOut(item)
+}
+
+export function isAvailableStock(item: Pick<InventoryRecord, 'stock_mode' | 'status'>) {
+  return item.status === 'active' && !isStockOnRequest(item)
+}
+
+export function inventoryAvailabilityRank(item: Pick<InventoryRecord, 'status' | 'stock_mode'>) {
+  return isSoldOut(item) ? 2 : isStockOnRequest(item) ? 1 : 0
+}
+
+export function hasPublicPrice(item: Pick<InventoryRecord, 'price' | 'contact_visibility' | 'pricing_mode' | 'stock_mode'>) {
+  return item.stock_mode !== 'on_request' && item.contact_visibility === 'public' && item.pricing_mode === 'exact_price' && item.price !== null
 }
 
 export function formatVerifiedDate(value: string | null) {
@@ -19,22 +31,26 @@ export function formatVerifiedDate(value: string | null) {
   return isValid(date) ? format(date, 'dd MMM yyyy') : null
 }
 
-export function needsAvailabilityConfirmation(item: Pick<InventoryRecord, 'status' | 'last_verified_at'>, now = Date.now()) {
-  if (item.status !== 'active') return false
+export function needsAvailabilityConfirmation(item: Pick<InventoryRecord, 'status' | 'last_verified_at' | 'stock_mode'>, now = Date.now()) {
+  if (!isAvailableStock(item)) return false
   const time = item.last_verified_at ? Date.parse(item.last_verified_at) : NaN
   return !Number.isFinite(time) || now - time > 7 * 24 * 60 * 60 * 1000
 }
 
-export function sortInventoryByAvailability<T extends Pick<InventoryRecord, 'status' | 'created_at'>>(items: T[]) {
+export function sortInventoryByAvailability<T extends Pick<InventoryRecord, 'status' | 'stock_mode' | 'created_at'>>(items: T[]) {
   return [...items].sort((left, right) => {
-    const statusOrder = Number(isSoldOut(left)) - Number(isSoldOut(right))
+    const statusOrder = inventoryAvailabilityRank(left) - inventoryAvailabilityRank(right)
     return statusOrder || right.created_at.localeCompare(left.created_at)
   })
 }
 
-export function buildInventoryInquiry(item: Pick<InventoryRecord, 'title' | 'status' | 'moq' | 'warehouse_location' | 'moq_public'>) {
+export function buildInventoryInquiry(item: Pick<InventoryRecord, 'title' | 'status' | 'moq' | 'warehouse_location' | 'moq_public' | 'stock_mode' | 'brand' | 'model_name'>) {
   if (isSoldOut(item)) {
     return `Hi VapeStockHub, I'm looking for restock or alternatives to ${item.title}${item.warehouse_location ? ` in ${item.warehouse_location}` : ''}. Please confirm current options, quantity, MOQ and pricing.`
+  }
+  if (isStockOnRequest(item)) {
+    const product = [item.brand, item.model_name].filter(Boolean).join(' ') || item.title
+    return `Hi VapeStockHub, please confirm available flavors, quantities, MOQ and pricing for ${product}.`
   }
   return `Hi VapeStockHub, I'm interested in ${item.title}. Please confirm current price, available quantity, MOQ${publicMoq(item) ? ` (${publicMoq(item)!.toLocaleString()} pcs)` : ''} and warehouse availability${item.warehouse_location ? ` in ${item.warehouse_location}` : ''}.`
 }

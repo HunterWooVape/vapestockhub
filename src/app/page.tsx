@@ -1,3 +1,4 @@
+import { isAvailableStock } from '@/lib/inventory-lifecycle'
 import { getPublicInventory } from '@/lib/public-inventory'
 import Link from 'next/link'
 import type { Metadata } from 'next'
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 
 export default async function Home() {
   const inventory = await getPublicInventory()
-  const activeItems = inventory.filter((item) => item.status === 'active')
+  const activeItems = inventory.filter(isAvailableStock)
   const featuredItems = activeItems.filter((item) => item.is_featured)
     .sort((left, right) => (right.last_verified_at ?? '').localeCompare(left.last_verified_at ?? ''))
     .slice(0, 5)

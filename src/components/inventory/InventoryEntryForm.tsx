@@ -2,15 +2,19 @@
 
 import { useActionState, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Plus, Trash2, X } from 'lucide-react'
+import Image from 'next/image'
 import type { InventoryRecord } from '@/lib/inventory'
 import { buildInventoryBreakdown } from '@/lib/inventory-detail'
 import { inventoryPublishIssues, readInventoryEntry } from '@/lib/inventory-entry'
 import { publicInventoryPreview } from '@/lib/inventory-public-fields'
 import { recommendInventoryTitles, stockTotal, type StockRow, type ProductParameter } from '@/lib/stock-entry'
 import { productTypeOptions, formatInventoryStatusLabel } from '@/lib/admin-inventory'
+import { entryPasteFields, readEntryPaste } from '@/lib/inventory-entry-paste'
+import { inventoryImageMaxBytes, isInventoryImageType } from '@/lib/inventory-main-image'
 import { saveInventoryEntry } from '@/app/admin/inventory/actions'
 import StockIntake from './StockIntake'
 import InventoryEntryPreview from './InventoryEntryPreview'
+import InventoryEntryPaste from './InventoryEntryPaste'
 
 const input = 'w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-teal-DEFAULT'
 const secondary = 'rounded-lg border border-border bg-background px-3 py-2.5 text-sm hover:border-teal-DEFAULT focus-visible:ring-2 focus-visible:ring-teal-DEFAULT disabled:opacity-50'
@@ -32,12 +36,14 @@ export default function InventoryEntryForm({ item, isAdmin, knownBrands = [], re
   const form = useRef<HTMLFormElement>(null)
   const [title, setTitle] = useState(item?.title ?? '')
   const [rows, setRows] = useState<StockRow[]>(() => initialRows(item))
-  const [quantity, setQuantity] = useState(item ? String(item.quantity) : '')
+  const [quantity, setQuantity] = useState(item?.quantity == null ? '' : String(item.quantity))
+  const [stockMode, setStockMode] = useState(item?.stock_mode ?? 'detailed')
   const [parameters, setParameters] = useState<ProductParameter[]>(item?.product_parameters ?? [])
   const [titles, setTitles] = useState<string[]>([])
   const [preview, setPreview] = useState<InventoryRecord | null>(null)
   const [previewMobile, setPreviewMobile] = useState(false)
   const [localError, setLocalError] = useState('')
+  const [mainImageUrl, setMainImageUrl] = useState('')
   const previewButton = useRef<HTMLButtonElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const legacy = item && item.entry_version !== 1 ? buildInventoryBreakdown(item) : null
@@ -47,6 +53,38 @@ export default function InventoryEntryForm({ item, isAdmin, knownBrands = [], re
     if (preview) { dialog.current?.showModal(); document.body.style.overflow = 'hidden' }
     return () => { document.body.style.overflow = '' }
   }, [preview])
+  useEffect(() => () => { if (mainImageUrl) URL.revokeObjectURL(mainImageUrl) }, [mainImageUrl])
+
+  function conflicts(packet: ReturnType<typeof readEntryPaste>, apply = false, replace = false) {
+    if (!form.current) return []
+    const found: string[] = []
+    if (packet.stockMode) {
+      const conflict = packet.stockMode !== stockMode && Boolean(item || rows.length || quantity !== '')
+      if (conflict) found.push('库存模式')
+      if (apply && (!conflict || replace)) setStockMode(packet.stockMode)
+    }
+    for (const [key, value] of packet.fields) {
+      const field = form.current.elements.namedItem(key) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null
+      if (!field) continue
+      const conflict = Boolean(field.value && field.value !== value)
+      if (conflict) found.push(entryPasteFields[key][0])
+      if (apply && (!conflict || replace)) {
+        if (key === 'title') setTitle(value)
+        else field.value = value
+      }
+    }
+    if (packet.rows.length) {
+      const conflict = (rows.length > 0 && JSON.stringify(rows) !== JSON.stringify(packet.rows)) || (quantity !== '' && Number(quantity) !== packet.total)
+      if (conflict) found.push('库存明细与总量')
+      if (apply && (!conflict || replace)) { setRows(packet.rows); setQuantity(String(packet.total)) }
+    }
+    if (packet.parameters.length) {
+      const conflict = parameters.length > 0 && JSON.stringify(parameters) !== JSON.stringify(packet.parameters)
+      if (conflict) found.push('补充参数')
+      if (apply && (!conflict || replace)) setParameters(packet.parameters)
+    }
+    return found
+  }
 
   function closePreview() { dialog.current?.close(); setPreview(null); previewButton.current?.focus() }
   function recommend() {
@@ -59,6 +97,7 @@ export default function InventoryEntryForm({ item, isAdmin, knownBrands = [], re
     if (!form.current) return
     try {
       const values = readInventoryEntry(new FormData(form.current), item)
+      if (mainImageUrl) values.images = [mainImageUrl]
       const now = new Date().toISOString()
       setPreview(publicInventoryPreview({ ...values, id: item?.id ?? 'preview', slug: values.slug || 'preview', status: item?.status === 'sold' ? 'sold' : 'active', created_at: item?.created_at ?? now, updated_at: now }))
       setLocalError('')
@@ -73,11 +112,13 @@ export default function InventoryEntryForm({ item, isAdmin, knownBrands = [], re
       <input type="hidden" name="id" value={item?.id ?? ''} />
       <input type="hidden" name="return_to" value={returnTo} />
       <input type="hidden" name="slug" value={item?.slug ?? ''} />
+      <input type="hidden" name="image_url" value={item?.images?.[0] ?? ''} />
       <input type="hidden" name="stock_rows" value={JSON.stringify(rows)} />
       <input type="hidden" name="product_parameters" value={JSON.stringify(parameters)} />
       {(state.errors.length > 0 || localError) && <div role="alert" className="rounded-xl border border-red-400/40 bg-red-400/5 p-4 text-sm text-red-200"><ul className="space-y-1">{[...state.errors, ...(localError ? [localError] : [])].map((error) => <li key={error}>{error}</li>)}</ul></div>}
 
       <Section title="产品资料" id="product-data">
+        <InventoryEntryPaste getConflicts={conflicts} onApply={(packet, replace) => { conflicts(packet, true, replace) }} />
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="品牌"><input name="brand" list="entry-brands" defaultValue={item?.brand ?? ''} className={input} /></Field>
           <Field label="型号"><input name="model_name" defaultValue={item?.model_name ?? ''} className={input} /></Field>
@@ -86,7 +127,16 @@ export default function InventoryEntryForm({ item, isAdmin, knownBrands = [], re
         <Field label="标题"><input name="title" value={title} onChange={(event) => setTitle(event.target.value)} className={input} /></Field>
         <div className="flex flex-wrap items-center gap-3"><button type="button" onClick={recommend} className={secondary}>推荐标题</button>{titles.length > 0 && <span className="text-xs text-muted">点击采用，可继续修改</span>}</div>
         {titles.length > 0 && <div className="grid gap-2">{titles.map((candidate) => <button key={candidate} type="button" onClick={() => { setTitle(candidate); setTitles([]) }} className="rounded-lg border border-border px-3 py-2 text-left text-sm hover:border-teal-DEFAULT">{candidate}</button>)}</div>}
-        <Field label="主图链接"><input name="image_url" defaultValue={item?.images?.[0] ?? ''} className={input} placeholder="https://…" /></Field>
+        <Field label="主图"><input name="main_image" type="file" accept="image/jpeg,image/png,image/webp" className={input} onChange={(event) => {
+          const file = event.currentTarget.files?.[0] ?? null
+          if (file && (!isInventoryImageType(file.type) || file.size > inventoryImageMaxBytes)) {
+            event.currentTarget.value = ''
+            setMainImageUrl('')
+            setLocalError('主图须为 2 MB 以内的 JPG、PNG 或 WebP。')
+          } else { setMainImageUrl(file ? URL.createObjectURL(file) : ''); setLocalError('') }
+        }} /></Field>
+        <p className="text-xs text-muted">从 main-images 文件夹选择主图。JPG、PNG 或 WebP，最大 2 MB。</p>
+        {mainImageUrl && <div className="relative h-32 w-40"><Image src={mainImageUrl} alt="所选主图" fill unoptimized className="rounded-lg object-contain" /></div>}
         <details className="rounded-lg border border-border p-4"><summary className="cursor-pointer text-sm">产品参数</summary><div className="mt-4 space-y-4"><div className="grid gap-4 sm:grid-cols-3">
           <Field label="口数"><input name="puff" type="number" min="0" step="1" defaultValue={item?.puff ?? ''} className={input} /></Field>
           <Field label="尼古丁"><input name="nicotine" defaultValue={item?.nicotine ?? ''} className={input} /></Field>
@@ -97,6 +147,8 @@ export default function InventoryEntryForm({ item, isAdmin, knownBrands = [], re
       </Section>
 
       <Section title="库存明细" id="stock-data">
+        <Field label="库存模式"><select name="stock_mode" value={stockMode} onChange={(event) => setStockMode(event.target.value === 'on_request' ? 'on_request' : 'detailed')} className={input}><option value="detailed">有库存明细</option><option value="on_request">库存需询问</option></select></Field>
+        {stockMode === 'on_request' && <p className="text-sm text-muted">数量可留空。口味、数量、价格和 MOQ 仅在后台保留。</p>}
         <StockIntake onApply={(nextRows) => { setRows(nextRows); setQuantity(String(stockTotal(nextRows))) }} hasRows={rows.length > 0} />
         {rows.length > 0 && <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[590px] text-left text-xs"><thead className="bg-background text-muted"><tr>{['口味', '规格／配置', '浓度', '数量', ''].map((value, index) => <th key={index} className="px-3 py-3 font-medium">{value}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index} className="border-t border-border"><td className="w-[30%] p-2"><input aria-label={`口味 ${index + 1}`} value={row.flavor} onChange={(event) => editRow(index, 'flavor', event.target.value)} className={input} /></td><td className="w-[25%] p-2"><input aria-label={`规格 ${index + 1}`} value={row.configuration} onChange={(event) => editRow(index, 'configuration', event.target.value)} className={input} /></td><td className="w-[18%] p-2"><input aria-label={`浓度 ${index + 1}`} value={row.nicotine} onChange={(event) => editRow(index, 'nicotine', event.target.value)} className={input} /></td><td className="p-2"><input aria-label={`数量 ${index + 1}`} type="number" min="0" step="1" value={Number.isFinite(row.quantity) ? row.quantity : ''} onChange={(event) => editRow(index, 'quantity', event.target.value)} className={input} /></td><td className="p-2"><button type="button" aria-label={`删除明细 ${index + 1}`} onClick={() => setRows((current) => current.filter((_, i) => i !== index))} className={secondary}><Trash2 size={14} /></button></td></tr>)}</tbody></table></div>}
         <div className="flex flex-wrap items-center gap-3"><button type="button" onClick={() => setRows((current) => [...current, { flavor: '', configuration: '', nicotine: '', quantity: 0 }])} className={`${secondary} inline-flex items-center gap-2`}><Plus size={15} />添加明细</button>{rows.length > 0 && <><span className="text-sm tabular-nums">明细合计 {Number.isFinite(stockTotal(rows)) ? stockTotal(rows).toLocaleString() : '待补齐'}</span><button type="button" onClick={() => setQuantity(String(stockTotal(rows)))} disabled={!Number.isFinite(stockTotal(rows))} className={secondary}>更新总量</button></>}</div>

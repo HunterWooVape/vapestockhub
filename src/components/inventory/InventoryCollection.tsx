@@ -1,7 +1,7 @@
 import ContactButtons from '@/components/contact/ContactButtons'
 import InventoryCard from '@/components/inventory/InventoryCard'
 import type { PublicInventoryRecord } from '@/lib/inventory'
-import { sortInventoryByAvailability } from '@/lib/inventory-lifecycle'
+import { isAvailableStock, isStockOnRequest, sortInventoryByAvailability } from '@/lib/inventory-lifecycle'
 
 export default function InventoryCollection({ items, sourcePageType, sourcePageSlug, sourcingContext }: {
   items: PublicInventoryRecord[]
@@ -10,7 +10,8 @@ export default function InventoryCollection({ items, sourcePageType, sourcePageS
   sourcingContext: string
 }) {
   const ordered = sortInventoryByAvailability(items)
-  const available = ordered.filter((item) => item.status === 'active')
+  const available = ordered.filter(isAvailableStock)
+  const onRequest = ordered.filter(isStockOnRequest)
   const sold = ordered.filter((item) => item.status === 'sold')
 
   return (
@@ -35,6 +36,14 @@ export default function InventoryCollection({ items, sourcePageType, sourcePageS
           </div>
         )}
       </section>
+      {onRequest.length > 0 && (
+        <section aria-labelledby="stock-on-request-title">
+          <h2 id="stock-on-request-title" className="mb-6 border-b border-border pb-4 text-2xl font-semibold tracking-tight">Availability on Request</h2>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {onRequest.map((item) => <InventoryCard key={item.id} item={item} />)}
+          </div>
+        </section>
+      )}
       {sold.length > 0 && (
         <section aria-labelledby="past-stock-title">
           <div className="mb-6 border-b border-border pb-4">

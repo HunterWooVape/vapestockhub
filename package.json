@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "smoke-test": "node scripts/smoke-test.js",
+    "intake-draft": "tsx scripts/intake-draft.ts",
     "plan-alternative-blog": "tsx scripts/plan-alternative-blog.ts",
     "postinstall": "node scripts/prepare-ocr.mjs"
   },

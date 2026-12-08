@@ -252,7 +252,7 @@ export default async function AdminPage({
 
   const inventoryQuery = supabase?.from('inventory')
     .select(
-      'id, slug, title, status, contact_visibility, brand, market, created_at, product_type, pricing_mode, pricing_note, price, quantity, moq, warehouse_location, description, images, flavor',
+      'id, slug, title, status, contact_visibility, brand, market, created_at, product_type, pricing_mode, pricing_note, price, quantity, moq, warehouse_location, description, images, flavor, stock_mode, model_name',
       { count: 'exact' }
     )
     .eq('status', inventoryStatusFilter)
@@ -295,7 +295,7 @@ export default async function AdminPage({
         pricingMode: item.pricing_mode ?? 'exact_price',
         pricingNote: item.pricing_note ?? '',
         price: item.price,
-        quantity: item.quantity,
+        quantity: item.quantity ?? 0,
         moq: item.moq ?? 0,
         market: item.market,
         warehouseLocation: item.warehouse_location,
@@ -307,6 +307,8 @@ export default async function AdminPage({
       {
         knownBrands,
         knownMarkets,
+        stockMode: item.stock_mode,
+        modelName: item.model_name,
       }
     ),
   }))
@@ -420,7 +422,7 @@ export default async function AdminPage({
 
     const { data: item } = await adminClient
       .from('inventory')
-      .select('id, slug, title, brand, product_type, pricing_mode, pricing_note, price, quantity, moq, market, warehouse_location, description, images, contact_visibility, flavor')
+      .select('id, slug, title, brand, product_type, pricing_mode, pricing_note, price, quantity, moq, market, warehouse_location, description, images, contact_visibility, flavor, stock_mode, model_name')
       .eq('id', id)
       .single()
 
@@ -434,7 +436,7 @@ export default async function AdminPage({
           pricingMode: pricingModeOptions.includes(item.pricing_mode) ? item.pricing_mode : 'exact_price',
           pricingNote: item.pricing_note ?? '',
           price: item.price,
-          quantity: item.quantity,
+          quantity: item.quantity ?? 0,
           moq: item.moq ?? 0,
           market: item.market,
           warehouseLocation: item.warehouse_location,
@@ -446,6 +448,8 @@ export default async function AdminPage({
         {
           knownBrands,
           knownMarkets,
+          stockMode: item.stock_mode,
+          modelName: item.model_name,
         }
       )
 

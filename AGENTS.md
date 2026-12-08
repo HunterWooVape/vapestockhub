@@ -17,7 +17,7 @@ You MUST strictly follow these rules in this project. Do not deviate unless expl
   - The site is already live.
   - The correct default interpretation is: `MVP core complete, now in MVP closure + early optimization stage`.
 - **MVP Boundary**:
-  - ONLY build: Inventory display, SEO pages (Market/Brand/Price), Lead routing (Telegram/WhatsApp).
+  - ONLY build: Live clearance inventory display, SEO pages (Warehouse/Brand/Price/Blog Guides; Market deprecated in UI), Lead routing (Telegram/WhatsApp).
   - DO NOT build: User registration, Cart, Checkout, Payment, Vendor dashboard.
   - DO NOT over-engineer. Keep the implementation as simple as possible to validate the market.
 
@@ -56,9 +56,9 @@ You MUST strictly follow these rules in this project. Do not deviate unless expl
 ## 5. Workflow & Communication
 - **Pair-Programming Stance**: Do not be a "yes-man". If the user's proposal compromises UX, SEO, or MVP speed, push back with professional, well-reasoned alternatives (Ultrathink). Always present a balance between operational efficiency and frontend experience.
 - **Primary Planning Docs**:
-  - ALWAYS check `docs/CURRENT_STAGE.md` first before proposing major product or architecture changes.
-  - Then check `docs/MVP_AUDIT_REPORT.md`, `docs/MVP_CLOSURE_CHECKLIST.md`, and `docs/PARKING_LOT.md`.
-  - Treat `docs/MVP_PLAN.md` as the historical startup baseline, not the only current-stage decision source.
+  - ALWAYS check `docs/MASTER_EXECUTION_PLAN_2026_12.md` (current SSOT execution & roadmap plan) and `docs/CURRENT_STAGE.md` first before proposing major product or architecture changes.
+  - For inventory intake & publishing, ALWAYS follow `.agents/skills/vape-stock-intake/SKILL.md` and `docs/INVENTORY_ENTRY_SOP.md`.
+  - Treat `docs/MVP_PLAN.md` as the historical startup baseline, not the current-stage decision source.
 - **Feature Classification Rule**:
   - First classify new work as one of:
     - `MVP Closure`: required to stabilize the live project or complete MVP closeout
@@ -71,7 +71,7 @@ You MUST strictly follow these rules in this project. Do not deviate unless expl
   - Prioritize stability of the public discovery -> detail -> contact flow and the internal submit -> review -> draft -> publish workflow.
   - Be more cautious with public-page regressions, SEO disruptions, and anything that adds operational burden without clear inquiry upside.
 - Execute tasks end-to-end when given a clear directive. Don't ask for permission at every micro-step, but DO stop and ask when a business logic decision is required.
-- **Backoffice Workflow Rule**:
-  - Default internal flow is `提报 -> 审核 -> AI建议 -> 转草稿 -> 草稿编辑 -> 发布`.
-  - The private `submit-stock` entry is treated as an internal Chinese intake page, even if selected suppliers also use it.
-  - When redesigning backoffice pages, optimize first for operator speed, task focus, and clear next actions.
+- **Backoffice & Agent-First Intake Rule**:
+  - Primary daily intake flow is **Agent-First**: User drops raw material -> Agent runs `.agents/skills/vape-stock-intake/SKILL.md` -> Human one-page confirmation -> `scripts/intake-draft.ts --commit` writes `status: "draft"` + uploads private main image + outputs TG/WA copy -> Admin previews `/admin/edit/[id]` and clicks Publish.
+  - Automation MUST NEVER auto-publish (`active`) or leak supplier/cost/hidden-price data.
+  - Secondary manual backoffice flow (`提报 -> 审核 -> 草稿编辑 -> 发布`) remains available for manual edits and staff intake.

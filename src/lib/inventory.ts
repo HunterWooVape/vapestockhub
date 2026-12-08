@@ -1,5 +1,7 @@
 import type { ProductParameter, StockRow } from './stock-entry'
 
+export type InventoryStockMode = 'detailed' | 'on_request'
+
 export type InventoryRecord = {
   id: string
   slug: string
@@ -15,7 +17,8 @@ export type InventoryRecord = {
   e_liquid: string | null
   production_date_text: string | null
   price: number | null
-  quantity: number
+  quantity: number | null
+  stock_mode?: InventoryStockMode
   moq: number | null
   moq_public?: boolean
   model_name?: string | null

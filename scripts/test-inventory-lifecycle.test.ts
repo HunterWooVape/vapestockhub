@@ -5,6 +5,7 @@ import type { PublicInventoryRecord } from '../src/lib/inventory'
 import { buildInventoryInquiry, hasPublicPrice, needsAvailabilityConfirmation, sortInventoryByAvailability } from '../src/lib/inventory-lifecycle'
 import { getPriceTierItems } from '../src/lib/inventory-price'
 import { buildInventoryJsonLd, buildInventoryMetadataDescription } from '../src/lib/inventory-seo'
+import { publicInventoryPreview } from '../src/lib/inventory-public-fields'
 
 const stock: PublicInventoryRecord = {
   id:'test-stock', slug:'test-stock', title:'Test wholesale lot', brand:'Test', product_type:'Pod Kit',
@@ -19,6 +20,7 @@ const stock: PublicInventoryRecord = {
 test('sold-out status overrides original quantity and never offers the historical price', () => {
   const sold = {...stock, status:'sold' as const}
   const schema = buildInventoryJsonLd(sold)
+  assert.ok(schema.offers)
   assert.equal(schema.offers.availability,'https://schema.org/OutOfStock')
   assert.equal('price' in schema.offers,false)
   assert.match(buildInventoryMetadataDescription(sold),/sold out/i)
@@ -33,11 +35,25 @@ test('hidden and inquiry-only prices are excluded from price bands and structure
   const inquiry = {...stock, pricing_mode:'inquiry_only' as const}
   assert.equal(hasPublicPrice(hidden),false)
   assert.equal(hasPublicPrice(inquiry),false)
-  assert.equal('price' in buildInventoryJsonLd(hidden).offers,false)
-  assert.equal('price' in buildInventoryJsonLd(inquiry).offers,false)
+  assert.equal(buildInventoryJsonLd(hidden).offers?.price,undefined)
+  assert.equal(buildInventoryJsonLd(inquiry).offers?.price,undefined)
   assert.deepEqual(getPriceTierItems([hidden,inquiry], 'over-8'),[])
   assert.deepEqual(getPriceTierItems([inquiry], 'under-3'),[])
-  assert.equal(buildInventoryJsonLd(stock).offers.price,2.8)
+  assert.equal(buildInventoryJsonLd(stock).offers?.price,2.8)
+})
+
+test('stock on request hides availability claims and ranks between available and sold lots', () => {
+  const request = {...stock, id:'request', stock_mode:'on_request' as const, model_name:'60K'}
+  const preview = publicInventoryPreview(request)
+  assert.equal(preview.quantity,null)
+  assert.equal(preview.flavor,null)
+  assert.equal(preview.price,null)
+  assert.equal(preview.moq,null)
+  assert.equal(buildInventoryJsonLd(request).offers,undefined)
+  assert.match(buildInventoryInquiry(request),/Test 60K/)
+  assert.equal(needsAvailabilityConfirmation(request),false)
+  assert.deepEqual(getPriceTierItems([request], 'under-3'),[])
+  assert.deepEqual(sortInventoryByAvailability([{...stock,id:'sold',status:'sold'}, request, stock]).map((item)=>item.id),['test-stock','request','sold'])
 })
 
 test('sold-out lots remain discoverable in price bands and available lots sort first', () => {

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 
 import { buildInventoryFacets } from '@/lib/inventory'
+import { isAvailableStock } from '@/lib/inventory-lifecycle'
 import { getPublicInventory } from '@/lib/public-inventory'
 import { siteConfig } from '@/lib/site'
 import { toSlug } from '@/lib/inventory'
@@ -40,7 +41,7 @@ export default async function BrandIndexPage() {
               <h2 className="text-xl font-bold group-hover:text-teal-DEFAULT transition-colors mb-2">
                 {brand.label}
               </h2>
-              <p className="text-sm text-muted">{inventoryOptions.filter((item) => toSlug(item.brand) === brand.slug && item.status === 'active').length} available · {inventoryOptions.filter((item) => toSlug(item.brand) === brand.slug && item.status === 'sold').length} sold out</p>
+              <p className="text-sm text-muted">{inventoryOptions.filter((item) => toSlug(item.brand) === brand.slug && isAvailableStock(item)).length} available · {inventoryOptions.filter((item) => toSlug(item.brand) === brand.slug && item.status === 'sold').length} sold out</p>
             </Link>
           ))}
         </div>
