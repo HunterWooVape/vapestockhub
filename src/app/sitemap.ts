@@ -28,8 +28,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     {
       url: `${siteConfig.url}/market`,
       lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 0.8,
+      changeFrequency: 'monthly',
+      priority: 0.4,
     },
     {
       url: `${siteConfig.url}/brand`,
@@ -101,7 +101,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const market of marketFacets.filter((facet) => facet.count >= TAXONOMY_INDEX_THRESHOLDS.market)) {
     const lastUpdate = inventory.filter((item) => inventoryTargetsFeaturedMarket(item, market.label))
       .map((item) => item.updated_at || item.created_at).sort().at(-1)
-    routes.push({url:`${siteConfig.url}/market/${market.slug}`,lastModified:lastUpdate,changeFrequency:'weekly',priority:0.6})
+    routes.push({url:`${siteConfig.url}/market/${market.slug}`,lastModified:lastUpdate,changeFrequency:'monthly',priority:0.4})
   }
 
   for (const slug of PRICE_TIER_SLUGS) {

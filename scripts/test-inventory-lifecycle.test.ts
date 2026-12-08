@@ -17,12 +17,10 @@ const stock: PublicInventoryRecord = {
   last_verified_at:'2026-10-13T00:00:00Z', created_at:'2026-10-13T00:00:00Z', updated_at:'2026-10-13T00:00:00Z',
 }
 
-test('sold-out status overrides original quantity and never offers the historical price', () => {
+test('sold-out status overrides original quantity and omits incomplete Offer JSON-LD', () => {
   const sold = {...stock, status:'sold' as const}
   const schema = buildInventoryJsonLd(sold)
-  assert.ok(schema.offers)
-  assert.equal(schema.offers.availability,'https://schema.org/OutOfStock')
-  assert.equal('price' in schema.offers,false)
+  assert.equal(schema.offers,undefined)
   assert.match(buildInventoryMetadataDescription(sold),/sold out/i)
   assert.doesNotMatch(buildInventoryMetadataDescription(sold),/12,000 pcs available|active wholesale/i)
   assert.match(buildInventoryInquiry(sold),/restock or alternatives/)
@@ -30,16 +28,20 @@ test('sold-out status overrides original quantity and never offers the historica
   assert.equal(sold.quantity,12000)
 })
 
-test('hidden and inquiry-only prices are excluded from price bands and structured offers', () => {
+test('hidden and inquiry-only prices are excluded from price bands and omit structured offers', () => {
   const hidden = {...stock, contact_visibility:'contact_required' as const, price:9999}
   const inquiry = {...stock, pricing_mode:'inquiry_only' as const}
   assert.equal(hasPublicPrice(hidden),false)
   assert.equal(hasPublicPrice(inquiry),false)
-  assert.equal(buildInventoryJsonLd(hidden).offers?.price,undefined)
-  assert.equal(buildInventoryJsonLd(inquiry).offers?.price,undefined)
+  assert.equal(buildInventoryJsonLd(hidden).offers,undefined)
+  assert.equal(buildInventoryJsonLd(inquiry).offers,undefined)
   assert.deepEqual(getPriceTierItems([hidden,inquiry], 'over-8'),[])
   assert.deepEqual(getPriceTierItems([inquiry], 'under-3'),[])
-  assert.equal(buildInventoryJsonLd(stock).offers?.price,2.8)
+  const publicOffer = buildInventoryJsonLd(stock).offers
+  assert.ok(publicOffer)
+  assert.equal(publicOffer.price,2.8)
+  assert.equal(publicOffer.priceCurrency,'USD')
+  assert.equal(publicOffer.availability,'https://schema.org/InStock')
 })
 
 test('stock on request hides availability claims and ranks between available and sold lots', () => {
@@ -60,6 +62,21 @@ test('sold-out lots remain discoverable in price bands and available lots sort f
   const sold = {...stock,id:'sold',status:'sold' as const,created_at:'2026-10-14T00:00:00Z'}
   assert.equal(getPriceTierItems([sold], 'under-3').length,1)
   assert.deepEqual(sortInventoryByAvailability([sold,stock]).map((item)=>item.id),['test-stock','sold'])
+})
+
+test('price tiers have non-overlapping boundaries matching under-3 clearance filter', () => {
+  const p299 = {...stock, id:'p299', price:2.99}
+  const p300 = {...stock, id:'p300', price:3.0}
+  const p500 = {...stock, id:'p500', price:5.0}
+  const p501 = {...stock, id:'p501', price:5.01}
+  const p800 = {...stock, id:'p800', price:8.0}
+  const p801 = {...stock, id:'p801', price:8.01}
+  const all = [p299, p300, p500, p501, p800, p801]
+
+  assert.deepEqual(getPriceTierItems(all, 'under-3').map((item) => item.id), ['p299'])
+  assert.deepEqual(getPriceTierItems(all, '3-to-5').map((item) => item.id), ['p300', 'p500'])
+  assert.deepEqual(getPriceTierItems(all, '5-to-8').map((item) => item.id), ['p501', 'p800'])
+  assert.deepEqual(getPriceTierItems(all, 'over-8').map((item) => item.id), ['p801'])
 })
 
 test('old or missing confirmation prompts recheck without changing the stock status', () => {

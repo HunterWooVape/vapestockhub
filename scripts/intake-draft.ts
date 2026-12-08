@@ -4,10 +4,11 @@ import path from 'node:path'
 
 import dotenv from 'dotenv'
 
-import { buildIntakeDraftPayload, generateChannelBroadcasts, type IntakeDraftInput } from '../src/lib/inventory-intake'
+import { buildIntakeDraftPayload, generateChannelBroadcasts, resolvePublicBroadcastSiteUrl, type IntakeDraftInput } from '../src/lib/inventory-intake'
 import {
   hasInventoryImageSignature,
   inventoryImageBucket,
+  inventoryImageKey,
   inventoryImageMaxBytes,
   inventoryImageTypes,
   isInventoryImageType,
@@ -111,11 +112,7 @@ async function main() {
     : parsed
 
   const result = buildIntakeDraftPayload(inputWithImage)
-  const publicSiteUrl = (
-    process.env.NEXT_PUBLIC_SITE_URL && !/localhost|127\.0\.0\.1/i.test(process.env.NEXT_PUBLIC_SITE_URL)
-      ? process.env.NEXT_PUBLIC_SITE_URL
-      : 'https://www.vapestockhub.com'
-  ).replace(/\/+$/, '')
+  const publicSiteUrl = resolvePublicBroadcastSiteUrl(process.env.NEXT_PUBLIC_SITE_URL || '')
   const adminBaseUrl = (process.env.NEXT_PUBLIC_SITE_URL || publicSiteUrl).replace(/\/+$/, '')
 
   console.log('=== VapeStockHub Draft Intake Preflight ===')
@@ -199,6 +196,7 @@ async function main() {
     }
   }
 
+  const previousImageKey = media ? inventoryImageKey(existingRecord?.images?.[0] ?? null) : null
   const dbPayload = {
     ...result.payload,
     slug,
@@ -207,14 +205,29 @@ async function main() {
   }
 
   const writeResult = existingRecord
-    ? await client.from('inventory').update(dbPayload).eq('id', id)
-    : await client.from('inventory').insert({ ...dbPayload, id })
+    ? await client.from('inventory').update(dbPayload).eq('id', id).eq('status', 'draft').select('id')
+    : await client.from('inventory').insert({ ...dbPayload, id }).select('id')
 
-  if (writeResult.error) {
+  const missingDraftMatch = Boolean(existingRecord && !writeResult.error && (!writeResult.data || writeResult.data.length === 0))
+
+  if (writeResult.error || missingDraftMatch) {
     if (media) {
-      await bucket.remove([media.key])
+      const cleanup = await bucket.remove([media.key])
+      if (cleanup.error) {
+        console.warn(`[Cleanup Warning] 新上传图片 ${media.key} 回滚删除失败: ${cleanup.error.message}`)
+      }
     }
-    throw new Error(`写入 Supabase draft 失败: ${writeResult.error.message}`)
+    if (missingDraftMatch) {
+      throw new Error(`并发安全拦截：记录 ${id} 状态已变更（不再是 draft），已取消覆盖并回滚新上传主图。`)
+    }
+    throw new Error(`写入 Supabase draft 失败: ${writeResult.error?.message ?? '未知错误'}`)
+  }
+
+  if (previousImageKey && previousImageKey !== media?.key) {
+    const oldCleanup = await bucket.remove([previousImageKey])
+    if (oldCleanup.error) {
+      console.warn(`[Cleanup Warning] 旧主图 ${previousImageKey} 清理失败（草稿已正常保存）: ${oldCleanup.error.message}`)
+    }
   }
 
   const broadcasts = generateChannelBroadcasts(dbPayload, slug, publicSiteUrl)

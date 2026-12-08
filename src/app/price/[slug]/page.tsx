@@ -19,7 +19,7 @@ const priceTierCopy: Record<string, {
     h1: 'Cheap Disposable Vapes for Wholesale Clearance',
     title: 'Cheap Disposable Vapes for Wholesale Clearance | VapeStockHub',
     description: 'Review low-cost disposable vape stock, clearance-ready offers, and budget wholesale listings. Compare MOQ, unit price, warehouse, and live availability before sending an inquiry.',
-    intro: 'Wholesale and clearance lots at $3 or less. Sold-out lots show previous prices; current quotes are available by inquiry.',
+    intro: 'Wholesale and clearance lots under $3.00. Sold-out lots show previous prices; current quotes are available by inquiry.',
     listingSummary: 'Use this clearance-focused price band to compare budget stock, MOQ, warehouse, and live availability before opening product-level inquiries.',
   },
   '3-to-5': {

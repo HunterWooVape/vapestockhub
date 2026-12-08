@@ -71,8 +71,8 @@
 #### 2B. 首页正式迁移（`src/app/page.tsx` 等）
 - 精简导航栏为 `Live Stock` · `Clearance (<$3)` · `Brands` · `Guides` · `Telegram`（撤掉 `Markets`）。
 - 顶部 Live Stock Ticker（真实上新时间 + 近期售罄动态，不做假倒计时）。
-- Hero 压缩，嵌入实时货盘指标 + 快速搜索 + `Join Daily Clearance Channel` + 紧凑快捷胶囊（`Under $3` + 热门仓 + 热门品牌）。
-- 居中长条 Hot Clearance 聚焦轮播（平滑切换、悬停暂停、兼容 `prefers-reduced-motion`）。
+- Hero 压缩，嵌入实时货盘指标 + 快速搜索 + `Join Daily Clearance Channel`；紧随下方看板内提供紧凑快捷筛选胶囊（`Under $3` + `Direct Controlled Lots` + 热门仓 + 热门品牌）。
+- 居中垂直长条 Priority Clearance 优先清仓列表（非轮播，保留方案 A 约 220px 大图 + 方案 B 居中长条信息密度）。
 - 升级 `InventoryCard` 支持双模式价格视觉（公开价大数字 vs 控盘直供独家标签）与首页「卡片 / 清单表」切换；首页不再大块展示 6 张 `Past stock`。
 
 #### 2C. 集合页过渡调整

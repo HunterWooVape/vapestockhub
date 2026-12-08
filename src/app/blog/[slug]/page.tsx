@@ -5,8 +5,7 @@ import { notFound } from 'next/navigation'
 
 import InventoryCard from '@/components/inventory/InventoryCard'
 import { blogArticles, getBlogArticle } from '@/lib/blog'
-import { toSlug } from '@/lib/inventory'
-import { hasPublicPrice, isAvailableStock } from '@/lib/inventory-lifecycle'
+import { buildBlogArticleJsonLd, buildBlogFaqJsonLd, selectBlogRelatedStock } from '@/lib/blog-seo'
 import { getPublicInventory } from '@/lib/public-inventory'
 import { getTrackedContactHref, siteConfig } from '@/lib/site'
 
@@ -45,6 +44,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       siteName: siteConfig.name,
       type: 'article',
       publishedTime: article.date,
+      images: [
+        {
+          url: `${siteConfig.url}/opengraph-image`,
+          width: 1200,
+          height: 630,
+          alt: article.title,
+        },
+      ],
     },
   }
 }
@@ -58,61 +65,11 @@ export default async function BlogArticlePage({ params }: { params: Promise<{ sl
   }
 
   const allPublic = await getPublicInventory()
-  const liveStock = allPublic
-    .filter(isAvailableStock)
-    .sort((a, b) => b.created_at.localeCompare(a.created_at))
-
-  const explicitMatches = article.relatedInventorySlugs.length
-    ? liveStock.filter((item) => article.relatedInventorySlugs.includes(item.slug))
-    : []
-
-  const brandSlugs = new Set((article.relatedBrands ?? []).map(toSlug))
-  const targetedMatches = liveStock.filter((item) => {
-    if (explicitMatches.some((match) => match.id === item.id)) return false
-    if (article.relatedMaxPrice !== undefined) {
-      return hasPublicPrice(item) && item.price! <= article.relatedMaxPrice
-    }
-    if (brandSlugs.size > 0) {
-      return brandSlugs.has(toSlug(item.brand))
-    }
-    return false
-  })
-
-  const fallbackMatches = liveStock.filter(
-    (item) =>
-      !explicitMatches.some((match) => match.id === item.id) &&
-      !targetedMatches.some((match) => match.id === item.id)
-  )
-
-  const embeddedLots = [...explicitMatches, ...targetedMatches, ...fallbackMatches].slice(0, 3)
+  const { hasTargeting, matchedLots, otherLiveLots } = selectBlogRelatedStock(article, allPublic, 3)
 
   const inquiryMessage = `Hi VapeStockHub, I am reading your guide "${article.title}" and want to ask about current wholesale clearance stock.`
-  const articleJsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'Article',
-    headline: article.title,
-    description: article.description,
-    datePublished: article.date,
-    dateModified: article.date,
-    mainEntityOfPage: `${siteConfig.url}/blog/${article.slug}`,
-    publisher: {
-      '@type': 'Organization',
-      name: siteConfig.name,
-      url: siteConfig.url,
-    },
-  }
-  const faqJsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: article.faqs.map((faq) => ({
-      '@type': 'Question',
-      name: faq.question,
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: faq.answer,
-      },
-    })),
-  }
+  const articleJsonLd = buildBlogArticleJsonLd(article)
+  const faqJsonLd = buildBlogFaqJsonLd(article)
 
   return (
     <main className="min-h-screen py-12 px-4 sm:px-6 lg:px-8">
@@ -172,15 +129,15 @@ export default async function BlogArticlePage({ params }: { params: Promise<{ sl
           </div>
         </header>
 
-        {embeddedLots.length > 0 && (
+        {matchedLots.length > 0 ? (
           <section className="rounded-2xl border border-teal-DEFAULT/30 bg-surface/50 p-6 sm:p-8">
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal-DEFAULT">
-                  Live Clearance Stock in Focus
+                  {hasTargeting ? 'Matched Live Clearance Stock' : 'Live Clearance Stock in Focus'}
                 </p>
                 <h2 className="mt-1 text-xl font-bold sm:text-2xl">
-                  Active Wholesale Lots Available Now
+                  {hasTargeting ? 'Active Wholesale Lots Matching This Guide' : 'Active Wholesale Lots Available Now'}
                 </h2>
               </div>
               <Link href="/inventory" className="text-sm font-semibold text-teal-DEFAULT hover:text-teal-hover">
@@ -188,12 +145,62 @@ export default async function BlogArticlePage({ params }: { params: Promise<{ sl
               </Link>
             </div>
             <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-              {embeddedLots.map((item) => (
+              {matchedLots.map((item) => (
                 <InventoryCard key={item.id} item={item} />
               ))}
             </div>
           </section>
-        )}
+        ) : hasTargeting ? (
+          <section className="rounded-2xl border border-border bg-surface/60 p-6 sm:p-8 space-y-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
+                  Live Guide Filter Status
+                </p>
+                <h2 className="mt-1 text-xl font-bold">
+                  No active lots currently match this guide&apos;s exact filter
+                </h2>
+                <p className="mt-2 max-w-2xl text-sm text-muted">
+                  Clearance lots move quickly. Message our sourcing desk with your target brand, price ceiling, and warehouse preference to receive incoming sheets first.
+                </p>
+              </div>
+              <a
+                href={getTrackedContactHref({
+                  channel: 'telegram',
+                  sourcePageType: 'blog',
+                  sourcePageSlug: `${article.slug}-empty-match`,
+                  message: inquiryMessage,
+                })}
+                className="inline-flex shrink-0 items-center justify-center rounded-xl bg-teal-DEFAULT px-5 py-3 text-sm font-bold text-background transition-colors hover:bg-teal-hover"
+              >
+                Request Matching Stock
+              </a>
+            </div>
+
+            {otherLiveLots.length > 0 && (
+              <div className="border-t border-border pt-6">
+                <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
+                      Outside This Guide&apos;s Exact Filter
+                    </p>
+                    <h3 className="mt-0.5 text-base font-bold text-foreground">
+                      Other Live Lots Available Now
+                    </h3>
+                  </div>
+                  <Link href="/inventory" className="text-xs font-semibold text-teal-DEFAULT hover:text-teal-hover">
+                    Browse all live stock →
+                  </Link>
+                </div>
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+                  {otherLiveLots.map((item) => (
+                    <InventoryCard key={item.id} item={item} />
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+        ) : null}
 
         <div className="space-y-8">
           {article.sections.map((section) => (

@@ -162,7 +162,7 @@ export function buildIntakeDraftPayload(input: IntakeDraftInput): IntakeBuildRes
     throw new Error('stock_mode 只允许 detailed 或 on_request。')
   }
 
-  const rawRows = input.stock_rows ?? []
+  const rawRows = stock_mode === 'on_request' ? [] : (input.stock_rows ?? [])
   const stock_rows = rawRows.length > 0 ? readStockRows(rawRows) : []
   const mergedRowCount = rawRows.length - stock_rows.length
   const product_parameters = input.product_parameters?.length
@@ -171,7 +171,9 @@ export function buildIntakeDraftPayload(input: IntakeDraftInput): IntakeBuildRes
 
   const explicitQuantity = parseOptionalInt(input.quantity, '库存总量')
   const supplierDeclaredTotal = parseOptionalInt(input.supplier_declared_total, '供应商原表总计')
-  const computedTotal = stock_rows.length > 0 ? stockTotal(stock_rows) : explicitQuantity
+  const computedTotal = stock_mode === 'on_request'
+    ? null
+    : (stock_rows.length > 0 ? stockTotal(stock_rows) : explicitQuantity)
 
   if (stock_mode === 'detailed' && stock_rows.length > 0 && explicitQuantity !== null && explicitQuantity !== computedTotal) {
     throw new Error(`显式 quantity (${explicitQuantity}) 与明细加总 (${computedTotal}) 不一致。`)
@@ -179,22 +181,27 @@ export function buildIntakeDraftPayload(input: IntakeDraftInput): IntakeBuildRes
 
   const quantity = stock_mode === 'on_request' ? null : (computedTotal ?? 0)
   const totalMismatch = Boolean(
+    stock_mode === 'detailed' &&
     supplierDeclaredTotal !== null &&
     computedTotal !== null &&
     supplierDeclaredTotal !== computedTotal
   )
 
-  const price = parseOptionalPrice(input.price)
+  const parsedPrice = parseOptionalPrice(input.price)
+  const parsedMoq = parseOptionalInt(input.moq, 'MOQ')
+  if (parsedMoq === 0) {
+    throw new Error('MOQ 请填写正整数，未知时留空。')
+  }
+
+  // on_request 模式不留存公开价或 MOQ，防止后续切换回 detailed 时意外暴露旧报价。
+  const price = stock_mode === 'on_request' ? null : parsedPrice
   const pricing_mode = price === null ? 'inquiry_only' as const : 'exact_price' as const
-  const contact_visibility = input.contact_visibility === 'public' && price !== null
+  const contact_visibility = stock_mode === 'detailed' && input.contact_visibility === 'public' && price !== null
     ? 'public' as const
     : 'contact_required' as const
 
-  const moq = parseOptionalInt(input.moq, 'MOQ')
-  if (moq === 0) {
-    throw new Error('MOQ 请填写正整数，未知时留空。')
-  }
-  const moq_public = Boolean(input.moq_public && moq !== null)
+  const moq = stock_mode === 'on_request' ? null : parsedMoq
+  const moq_public = stock_mode === 'detailed' && Boolean(input.moq_public && moq !== null)
 
   const rawSlug = cleanText(input.slug, 250, 'slug')
   if (rawSlug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rawSlug)) {
@@ -226,9 +233,11 @@ export function buildIntakeDraftPayload(input: IntakeDraftInput): IntakeBuildRes
     throw new Error('主图请使用 HTTPS 链接或站内 /images/ 路径。')
   }
 
-  const flavor = stock_rows.length > 0
-    ? [...new Set(stock_rows.map((row) => row.flavor))].join(', ')
-    : cleanText(input.flavor, 10000, '口味') || null
+  const flavor = stock_mode === 'on_request'
+    ? null
+    : stock_rows.length > 0
+      ? [...new Set(stock_rows.map((row) => row.flavor))].join(', ')
+      : cleanText(input.flavor, 10000, '口味') || null
 
   const payload: IntakeDraftDbPayload = {
     title,
@@ -271,7 +280,10 @@ export function buildIntakeDraftPayload(input: IntakeDraftInput): IntakeBuildRes
   if (totalMismatch) {
     warnings.push(`明细合计 (${computedTotal}) 与供应商原表总计 (${supplierDeclaredTotal}) 不一致，已采用明细合计，请人工确认。`)
   }
-  if (input.contact_visibility === 'public' && price === null) {
+  if (stock_mode === 'on_request' && (parsedPrice !== null || parsedMoq !== null)) {
+    warnings.push('on_request 模式下已自动清空 price 与 MOQ 并收敛为 contact_required，避免后续切换模式意外公开。')
+  }
+  if (stock_mode === 'detailed' && input.contact_visibility === 'public' && price === null) {
     warnings.push('未提供有效价格，contact_visibility 已自动收敛为 contact_required。')
   }
   if (!warehouse_location) {
@@ -294,12 +306,22 @@ export function buildIntakeDraftPayload(input: IntakeDraftInput): IntakeBuildRes
   }
 }
 
+const DEFAULT_PUBLIC_SITE_URL = 'https://www.vapestockhub.com'
+
+export function resolvePublicBroadcastSiteUrl(siteUrl: string): string {
+  const trimmed = siteUrl.trim().replace(/\/+$/, '')
+  if (!trimmed || /^https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?::\d+)?(?:\/|$)/i.test(trimmed)) {
+    return DEFAULT_PUBLIC_SITE_URL
+  }
+  return trimmed
+}
+
 export function generateChannelBroadcasts(
   payload: IntakeDraftDbPayload,
   slug: string,
   siteUrl: string
 ) {
-  const cleanSiteUrl = siteUrl.replace(/\/+$/, '')
+  const cleanSiteUrl = resolvePublicBroadcastSiteUrl(siteUrl)
   const listingUrl = `${cleanSiteUrl}/inventory/${slug}`
   const isOnRequest = payload.stock_mode === 'on_request'
   const isPublicPrice = !isOnRequest && payload.contact_visibility === 'public' && payload.pricing_mode === 'exact_price' && payload.price !== null

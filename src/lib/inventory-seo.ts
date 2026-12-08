@@ -15,30 +15,36 @@ export function buildInventoryMetadataDescription(item: InventoryRecord) {
 export function buildInventoryJsonLd(item: InventoryRecord) {
   const pageUrl = `${siteConfig.url}/inventory/${item.slug}`
   const image = getInventoryImageSrc(item.images)
-  const offer: Record<string, unknown> = {
-    '@type': 'Offer',
-    url: pageUrl,
-    availability: !isSoldOut(item) && (item.quantity ?? 0) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-    itemCondition: 'https://schema.org/NewCondition',
-    seller: { '@id': `${siteConfig.url}#organization` },
-    hasMerchantReturnPolicy: { '@id': `${siteConfig.url}/shipping-returns#return-policy` },
-    shippingDetails: {
-      '@type': 'OfferShippingDetails',
-      hasShippingService: { '@id': `${siteConfig.url}/shipping-returns#shipping-policy` },
-    },
-  }
+  // Google Product 富结果在存在 offers 时要求提供有效的 price 与 priceCurrency。
+  // 售罄页旧价、控盘议价与 on_request 不作为当前可成交报价输出，避免触发不完整 Offer 校验错误。
+  const shouldIncludeOffer = !isSoldOut(item) && !isStockOnRequest(item) && hasPublicPrice(item)
+  const offer: Record<string, unknown> | undefined = shouldIncludeOffer
+    ? {
+        '@type': 'Offer',
+        url: pageUrl,
+        price: Number(item.price!.toFixed(2)),
+        priceCurrency: 'USD',
+        availability: (item.quantity ?? 0) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+        itemCondition: 'https://schema.org/NewCondition',
+        seller: { '@id': `${siteConfig.url}#organization` },
+        hasMerchantReturnPolicy: { '@id': `${siteConfig.url}/shipping-returns#return-policy` },
+        shippingDetails: {
+          '@type': 'OfferShippingDetails',
+          hasShippingService: { '@id': `${siteConfig.url}/shipping-returns#shipping-policy` },
+        },
+      }
+    : undefined
 
-  // 售罄页的旧价格只是历史参考，不作为当前可成交报价发送给搜索引擎。
-  if (!isSoldOut(item) && hasPublicPrice(item)) {
-    offer.price = Number(item.price!.toFixed(2))
-    offer.priceCurrency = 'USD'
-  }
   return {
-    '@context': 'https://schema.org', '@type': 'Product',
-    name: item.title, brand: { '@type': 'Brand', name: item.brand },
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: item.title,
+    brand: { '@type': 'Brand', name: item.brand },
     category: item.product_type,
     image: image.startsWith('http') ? image : `${siteConfig.url}${image}`,
     description: buildInventoryMetadataDescription(item),
-    sku: item.slug, url: pageUrl, ...(isStockOnRequest(item) ? {} : { offers: offer }),
+    sku: item.slug,
+    url: pageUrl,
+    ...(offer ? { offers: offer } : {}),
   }
 }

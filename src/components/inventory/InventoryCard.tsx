@@ -139,7 +139,7 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
               alt={imageAlt}
               fill
               sizes="(max-width: 767px) 100vw, 220px"
-              className="object-contain p-3 transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none"
+              className="object-contain p-3 transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
             />
             {freshness && (
               <span className="absolute right-2.5 top-2.5 rounded-md border border-white/10 bg-background/90 px-2 py-0.5 text-[10px] font-semibold text-foreground/85">
@@ -225,7 +225,7 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
     <article
       data-card-layout="grid"
       data-inventory-id={item.id}
-      className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-surface transition-all hover:-translate-y-0.5 focus-within:ring-2 focus-within:ring-teal-DEFAULT motion-reduce:transition-none ${
+      className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-surface transition-all hover:-translate-y-0.5 focus-within:ring-2 focus-within:ring-teal-DEFAULT motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
         isDirectControlled
           ? 'border-amber-400/30 hover:border-amber-400/65'
           : soldOut
@@ -241,7 +241,7 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
             alt={imageAlt}
             fill
             sizes="(max-width: 639px) 100vw, (max-width: 1279px) 50vw, 33vw"
-            className="object-contain p-3 transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none"
+            className="object-contain p-3 transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
           <div className="absolute left-3 top-3 flex flex-wrap items-start gap-1.5">{badges}</div>
           {freshness && (

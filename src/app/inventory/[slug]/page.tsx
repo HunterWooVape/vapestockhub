@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 
 import InventoryDetailView from '@/components/inventory/InventoryDetailView'
 import { type InventoryRecord, toSlug } from '@/lib/inventory'
-import { isAvailableStock } from '@/lib/inventory-lifecycle'
+import { isAvailableStock, isStockOnRequest } from '@/lib/inventory-lifecycle'
 import { buildInventoryJsonLd, buildInventoryMetadataDescription } from '@/lib/inventory-seo'
 import { getPublicInventory } from '@/lib/public-inventory'
 import { siteConfig } from '@/lib/site'
@@ -63,13 +63,18 @@ export default async function InventoryDetailPage({
   const warehouseSlug = toSlug(item.warehouse_location)
   const productTypeKey = item.product_type.trim().toLowerCase()
 
-  // Prioritize active alternatives: same brand -> same product type -> same warehouse -> urgent clearance -> newest (no market dependency)
+  // Prioritize active alternatives: detailed available lots first (with on_request fallback),
+  // then same brand -> same product type -> similar puff class -> same warehouse -> urgent clearance -> newest (no market dependency)
   const relatedItems = (await getPublicInventory())
-    .filter((other) => isAvailableStock(other) && other.id !== item.id)
+    .filter((other) => (isAvailableStock(other) || isStockOnRequest(other)) && other.id !== item.id)
     .map((other) => {
-      let score = 0
+      let score = isAvailableStock(other) ? 1000 : 0
       if (toSlug(other.brand) === brandSlug) score += 100
       if (other.product_type.trim().toLowerCase() === productTypeKey) score += 40
+      if (item.puff && item.puff > 0 && other.puff && other.puff > 0) {
+        const diff = Math.abs(item.puff - other.puff)
+        if (diff <= Math.max(5000, item.puff * 0.25)) score += 25
+      }
       if (warehouseSlug && toSlug(other.warehouse_location) === warehouseSlug) score += 20
       if (other.is_urgent_clearance) score += 15
       return { other, score }

@@ -93,3 +93,34 @@ test('on_request intake permits null quantity and enforces model_name before pub
   assert.match(broadcasts.telegram, /AVAILABILITY ON REQUEST/)
   assert.match(broadcasts.telegram, /On request/)
 })
+
+test('status injection is forced to draft, on_request strips price/MOQ, and localhost broadcast URLs fall back to production', () => {
+  const injected = buildIntakeDraftPayload({
+    ...({ status: 'active' } as Record<string, unknown>),
+    title: 'Geek Bar Pulse X On Request',
+    brand: 'Geek Bar',
+    model_name: 'Pulse X',
+    product_type: 'Disposable Vape',
+    stock_mode: 'on_request',
+    price: 8.88,
+    contact_visibility: 'public',
+    moq: 777,
+    moq_public: true,
+    warehouse_location: 'USA',
+    image_url: '/images/inventory-media/44444444-4444-4444-8444-444444444444.webp',
+  })
+
+  assert.equal(injected.payload.status, 'draft')
+  assert.equal(injected.payload.quantity, null)
+  assert.equal(injected.payload.price, null)
+  assert.equal(injected.payload.pricing_mode, 'inquiry_only')
+  assert.equal(injected.payload.contact_visibility, 'contact_required')
+  assert.equal(injected.payload.moq, null)
+  assert.equal(injected.payload.moq_public, false)
+  assert.ok(injected.warnings.some((w) => w.includes('on_request')))
+
+  const broadcasts = generateChannelBroadcasts(injected.payload, injected.payload.slug, 'http://localhost:3000/')
+  assert.equal(broadcasts.listingUrl, `https://www.vapestockhub.com/inventory/${injected.payload.slug}`)
+  assert.doesNotMatch(broadcasts.telegram, /localhost|127\.0\.0\.1|8\.88|777/)
+  assert.doesNotMatch(broadcasts.whatsapp, /localhost|127\.0\.0\.1|8\.88|777/)
+})

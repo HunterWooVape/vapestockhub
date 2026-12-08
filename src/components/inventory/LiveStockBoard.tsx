@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowUpRight, Flame, LayoutGrid, Lock, MapPin, Table2 } from 'lucide-react'
@@ -38,12 +38,42 @@ export default function LiveStockBoard({
   const soldAll = useMemo(() => items.filter(isSoldOut), [items])
 
   const initialTab: BoardTab = defaultTab ?? (
-    availableAll.length > 0 ? 'available' : onRequestAll.length > 0 ? 'on_request' : 'available'
+    availableAll.length > 0
+      ? 'available'
+      : onRequestAll.length > 0
+        ? 'on_request'
+        : soldAll.length > 0
+          ? 'sold'
+          : 'available'
   )
 
+  const boardId = useId()
+  const tabRefs = useRef<Partial<Record<BoardTab, HTMLButtonElement | null>>>({})
   const [tab, setTab] = useState<BoardTab>(initialTab)
   const [viewMode, setViewMode] = useState<ViewMode>('cards')
   const [quickFilter, setQuickFilter] = useState<QuickFilter>('all')
+
+  const visibleTabs = useMemo<BoardTab[]>(() => {
+    const list: BoardTab[] = ['available']
+    if (onRequestAll.length > 0) list.push('on_request')
+    if (soldAll.length > 0) list.push('sold')
+    return list
+  }, [onRequestAll.length, soldAll.length])
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const currentIndex = visibleTabs.indexOf(tab)
+    if (currentIndex === -1) return
+    let nextIndex: number | null = null
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % visibleTabs.length
+    else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + visibleTabs.length) % visibleTabs.length
+    else if (event.key === 'Home') nextIndex = 0
+    else if (event.key === 'End') nextIndex = visibleTabs.length - 1
+    if (nextIndex === null) return
+    event.preventDefault()
+    const nextTab = visibleTabs[nextIndex]
+    setTab(nextTab)
+    tabRefs.current[nextTab]?.focus()
+  }
 
   // Build top warehouses & brands case-insensitively via buildInventoryFacets (dedupes Shenzhen,China vs shenzhen,china)
   const facetSource = availableAll.length > 0 ? availableAll : items
@@ -161,11 +191,20 @@ export default function LiveStockBoard({
 
       {/* Status Tabs + Cards / B2B Stock Sheet Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <div role="tablist" aria-label="Inventory status" className="flex flex-wrap gap-2">
+        <div
+          role="tablist"
+          aria-label="Inventory status"
+          onKeyDown={handleTabKeyDown}
+          className="flex flex-wrap gap-2"
+        >
           <button
+            ref={(el) => { tabRefs.current.available = el }}
+            id={`${boardId}-tab-available`}
             type="button"
             role="tab"
             aria-selected={tab === 'available'}
+            aria-controls={`${boardId}-panel`}
+            tabIndex={tab === 'available' ? 0 : -1}
             onClick={() => setTab('available')}
             className={`rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
               tab === 'available'
@@ -178,9 +217,13 @@ export default function LiveStockBoard({
 
           {onRequestAll.length > 0 && (
             <button
+              ref={(el) => { tabRefs.current.on_request = el }}
+              id={`${boardId}-tab-on_request`}
               type="button"
               role="tab"
               aria-selected={tab === 'on_request'}
+              aria-controls={`${boardId}-panel`}
+              tabIndex={tab === 'on_request' ? 0 : -1}
               onClick={() => setTab('on_request')}
               className={`rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
                 tab === 'on_request'
@@ -194,9 +237,13 @@ export default function LiveStockBoard({
 
           {soldAll.length > 0 && (
             <button
+              ref={(el) => { tabRefs.current.sold = el }}
+              id={`${boardId}-tab-sold`}
               type="button"
               role="tab"
               aria-selected={tab === 'sold'}
+              aria-controls={`${boardId}-panel`}
+              tabIndex={tab === 'sold' ? 0 : -1}
               onClick={() => setTab('sold')}
               className={`rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
                 tab === 'sold'
@@ -239,6 +286,11 @@ export default function LiveStockBoard({
       </div>
 
       {/* Content Area */}
+      <div
+        id={`${boardId}-panel`}
+        role="tabpanel"
+        aria-labelledby={`${boardId}-tab-${tab}`}
+      >
       {tabItems.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-surface/50 px-6 py-10 text-center">
           <p className="text-base font-semibold text-foreground">
@@ -402,6 +454,7 @@ export default function LiveStockBoard({
           </table>
         </div>
       )}
+      </div>
 
       {viewAllHref && (
         <div className="flex justify-center pt-2">

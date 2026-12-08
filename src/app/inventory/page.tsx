@@ -8,10 +8,6 @@ import {
   resolveFacetLabelBySlug,
 } from '@/lib/inventory'
 import { inventoryAvailabilityRank, isAvailableStock, isStockOnRequest } from '@/lib/inventory-lifecycle'
-import {
-  inventoryTargetsFeaturedMarket,
-  resolveFeaturedMarketLabelBySlug,
-} from '@/lib/inventory-markets'
 import { getPublicInventory } from '@/lib/public-inventory'
 import { getTrackedContactHref, siteConfig } from '@/lib/site'
 
@@ -174,7 +170,6 @@ export default async function InventoryPage({
 
   const searchQuery = normalizeSearchQuery(params.q)
   const brandSlug = getSingleParam(params.brand)
-  const marketSlug = getSingleParam(params.market)
   const warehouseSlug = getSingleParam(params.warehouse)
   const sort = getSingleParam(params.sort)
 
@@ -184,9 +179,6 @@ export default async function InventoryPage({
   const brand = brandSlug
     ? resolveFacetLabelBySlug((facetOptions ?? []).map((item) => item.brand), brandSlug) ?? undefined
     : undefined
-  const market = marketSlug
-    ? resolveFeaturedMarketLabelBySlug(facetOptions ?? [], marketSlug) ?? undefined
-    : undefined
   const warehouse = warehouseSlug
     ? resolveFacetLabelBySlug((facetOptions ?? []).map((item) => item.warehouse_location), warehouseSlug) ?? undefined
     : undefined
@@ -195,7 +187,6 @@ export default async function InventoryPage({
     .filter((item) => !brandSlug || (brand && item.brand === brand))
     .filter((item) => !warehouseSlug || (warehouse && item.warehouse_location === warehouse))
     .filter((item) => inventoryMatchesSearchQuery(item, searchQuery))
-    .filter((item) => !marketSlug || (market && inventoryTargetsFeaturedMarket(item, market)))
     .sort((left, right) => {
       const statusOrder = inventoryAvailabilityRank(left) - inventoryAvailabilityRank(right)
       if (statusOrder) return statusOrder
@@ -211,7 +202,7 @@ export default async function InventoryPage({
 
   const availableCount = filteredItems.filter(isAvailableStock).length
   const onRequestCount = filteredItems.filter(isStockOnRequest).length
-  const hasUrlFilters = Boolean(searchQuery || brand || warehouse || market)
+  const hasUrlFilters = Boolean(searchQuery || brand || warehouse)
 
   // If the user explicitly searched/filtered and only sold-out matches exist, open Past Deals directly so they see their result immediately.
   const defaultTab =

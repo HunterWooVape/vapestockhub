@@ -7,7 +7,7 @@ import { redirect } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { adminSessionCookieName, getBackofficeRole, normalizeBackofficeReturnTo } from '@/lib/unlock'
 import { inventoryPublishIssues, readInventoryEntry } from '@/lib/inventory-entry'
-import { hasInventoryImageSignature, inventoryImageBucket, inventoryImageMaxBytes, inventoryImageTypes, isInventoryImageType } from '@/lib/inventory-main-image'
+import { hasInventoryImageSignature, inventoryImageBucket, inventoryImageKey, inventoryImageMaxBytes, inventoryImageTypes, isInventoryImageType } from '@/lib/inventory-main-image'
 import type { InventoryRecord } from '@/lib/inventory'
 
 export type InventorySaveResult = { errors: string[] }
@@ -60,13 +60,21 @@ export async function saveInventoryEntry(_previous: InventorySaveResult, data: F
     const result = await bucket.upload(media.key, media.bytes, { contentType: media.contentType, upsert: false })
     if (result.error) return { errors: ['主图保存失败，录入内容已保留。请稍后重试。'] }
   }
+  const previousImageKey = media ? inventoryImageKey(current?.images?.[0] ?? null) : null
   const payload = { ...values, slug }
   const saved = current
     ? await client.from('inventory').update(payload).eq('id', id)
     : await client.from('inventory').insert({ ...payload, id })
   if (saved.error) {
-    if (media && saved.status >= 400 && saved.status < 500) await bucket.remove([media.key])
+    if (media) {
+      const cleanup = await bucket.remove([media.key])
+      if (cleanup.error) console.warn('[inventory-media] rollback cleanup failed:', media.key, cleanup.error.message)
+    }
     return { errors: [saved.error.code === '42703' || saved.error.code === 'PGRST204' ? '请先完成录入字段迁移，再保存草稿。' : '保存失败，输入内容已保留，请稍后重试。'] }
+  }
+  if (previousImageKey && previousImageKey !== media?.key) {
+    const oldCleanup = await bucket.remove([previousImageKey])
+    if (oldCleanup.error) console.warn('[inventory-media] replaced image cleanup failed:', previousImageKey, oldCleanup.error.message)
   }
   for (const path of ['/', '/admin', '/inventory', '/brand', '/market', '/price', '/sitemap.xml']) revalidatePath(path)
   for (const path of ['/inventory/[slug]', '/brand/[slug]', '/market/[slug]', '/price/[slug]']) revalidatePath(path, 'page')

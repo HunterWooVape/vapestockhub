@@ -16,3 +16,9 @@ export function hasInventoryImageSignature(bytes: Uint8Array, type: keyof typeof
   const matches = (start: number, text: string) => Array.from(text).every((c, i) => bytes[start + i] === c.charCodeAt(0))
   return matches(0, 'RIFF') && matches(8, 'WEBP')
 }
+
+export function inventoryImageKey(imagePath: string | null | undefined): string | null {
+  if (!imagePath) return null
+  const match = /^\/images\/inventory-media\/([0-9a-f-]{36}\.(?:jpg|png|webp))$/.exec(imagePath.trim())
+  return match ? match[1] : null
+}
