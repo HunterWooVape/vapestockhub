@@ -3,8 +3,14 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
+import InventoryCard from '@/components/inventory/InventoryCard'
 import { blogArticles, getBlogArticle } from '@/lib/blog'
+import { toSlug } from '@/lib/inventory'
+import { hasPublicPrice, isAvailableStock } from '@/lib/inventory-lifecycle'
+import { getPublicInventory } from '@/lib/public-inventory'
 import { getTrackedContactHref, siteConfig } from '@/lib/site'
+
+export const revalidate = 300
 
 export function generateStaticParams() {
   return blogArticles.map((article) => ({
@@ -26,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: `${article.title} | VapeStockHub`,
     description: article.description,
     alternates: {
-      canonical: `/blog/${article.slug}`,
+      canonical: `${siteConfig.url}/blog/${article.slug}`,
     },
     robots: {
       index: article.indexable,
@@ -51,7 +57,36 @@ export default async function BlogArticlePage({ params }: { params: Promise<{ sl
     notFound()
   }
 
-  const inquiryMessage = `Hi VapeStockHub, I am reading your guide "${article.title}" and want to ask about current wholesale stock with similar sourcing fit.`
+  const allPublic = await getPublicInventory()
+  const liveStock = allPublic
+    .filter(isAvailableStock)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+
+  const explicitMatches = article.relatedInventorySlugs.length
+    ? liveStock.filter((item) => article.relatedInventorySlugs.includes(item.slug))
+    : []
+
+  const brandSlugs = new Set((article.relatedBrands ?? []).map(toSlug))
+  const targetedMatches = liveStock.filter((item) => {
+    if (explicitMatches.some((match) => match.id === item.id)) return false
+    if (article.relatedMaxPrice !== undefined) {
+      return hasPublicPrice(item) && item.price! <= article.relatedMaxPrice
+    }
+    if (brandSlugs.size > 0) {
+      return brandSlugs.has(toSlug(item.brand))
+    }
+    return false
+  })
+
+  const fallbackMatches = liveStock.filter(
+    (item) =>
+      !explicitMatches.some((match) => match.id === item.id) &&
+      !targetedMatches.some((match) => match.id === item.id)
+  )
+
+  const embeddedLots = [...explicitMatches, ...targetedMatches, ...fallbackMatches].slice(0, 3)
+
+  const inquiryMessage = `Hi VapeStockHub, I am reading your guide "${article.title}" and want to ask about current wholesale clearance stock.`
   const articleJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -66,6 +101,18 @@ export default async function BlogArticlePage({ params }: { params: Promise<{ sl
       url: siteConfig.url,
     },
   }
+  const faqJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: article.faqs.map((faq) => ({
+      '@type': 'Question',
+      name: faq.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: faq.answer,
+      },
+    })),
+  }
 
   return (
     <main className="min-h-screen py-12 px-4 sm:px-6 lg:px-8">
@@ -73,6 +120,12 @@ export default async function BlogArticlePage({ params }: { params: Promise<{ sl
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(articleJsonLd).replace(/</g, '\\u003c'),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(faqJsonLd).replace(/</g, '\\u003c'),
         }}
       />
 
@@ -83,14 +136,12 @@ export default async function BlogArticlePage({ params }: { params: Promise<{ sl
               <CalendarDays className="h-3.5 w-3.5" />
               {article.date}
             </span>
+            <span className="rounded-full border border-teal-DEFAULT/30 bg-teal-DEFAULT/10 px-2.5 py-1 text-teal-DEFAULT font-medium">
+              {article.articleType}
+            </span>
             <span className="rounded-full border border-border bg-background px-2.5 py-1">
               {article.primaryKeyword}
             </span>
-            {!article.indexable ? (
-              <span className="rounded-full border border-status-warning/40 bg-status-warning/10 px-2.5 py-1 text-status-warning">
-                Draft framework
-              </span>
-            ) : null}
           </div>
           <h1 className="mt-4 text-3xl md:text-5xl font-bold leading-tight">
             {article.title}
@@ -116,10 +167,33 @@ export default async function BlogArticlePage({ params }: { params: Promise<{ sl
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background px-5 py-3 font-semibold text-foreground transition-colors hover:bg-surface"
             >
               <MessageCircle className="h-4 w-4" />
-              Request similar stock
+              Request live stock sheet
             </a>
           </div>
         </header>
+
+        {embeddedLots.length > 0 && (
+          <section className="rounded-2xl border border-teal-DEFAULT/30 bg-surface/50 p-6 sm:p-8">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal-DEFAULT">
+                  Live Clearance Stock in Focus
+                </p>
+                <h2 className="mt-1 text-xl font-bold sm:text-2xl">
+                  Active Wholesale Lots Available Now
+                </h2>
+              </div>
+              <Link href="/inventory" className="text-sm font-semibold text-teal-DEFAULT hover:text-teal-hover">
+                View all live stock →
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+              {embeddedLots.map((item) => (
+                <InventoryCard key={item.id} item={item} />
+              ))}
+            </div>
+          </section>
+        )}
 
         <div className="space-y-8">
           {article.sections.map((section) => (
@@ -133,6 +207,44 @@ export default async function BlogArticlePage({ params }: { params: Promise<{ sl
             </section>
           ))}
         </div>
+
+        <section className="rounded-2xl border border-teal-DEFAULT/30 bg-surface p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal-DEFAULT">
+              Fast-Moving Closeout Alerts
+            </p>
+            <h2 className="mt-1 text-xl font-bold">
+              Get fresh clearance stock sheets before lots sell out
+            </h2>
+            <p className="mt-2 text-sm text-muted max-w-xl">
+              Send your target brands, quantity range, and warehouse preference on Telegram or WhatsApp for priority closeout updates.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3 shrink-0">
+            <a
+              href={getTrackedContactHref({
+                channel: 'telegram',
+                sourcePageType: 'blog',
+                sourcePageSlug: `${article.slug}-footer`,
+                message: inquiryMessage,
+              })}
+              className="inline-flex items-center justify-center rounded-xl bg-teal-DEFAULT px-5 py-3 text-sm font-bold text-background hover:bg-teal-hover transition-colors"
+            >
+              Telegram Desk
+            </a>
+            <a
+              href={getTrackedContactHref({
+                channel: 'whatsapp',
+                sourcePageType: 'blog',
+                sourcePageSlug: `${article.slug}-footer`,
+                message: inquiryMessage,
+              })}
+              className="inline-flex items-center justify-center rounded-xl border border-border bg-background px-5 py-3 text-sm font-semibold text-foreground hover:bg-surface transition-colors"
+            >
+              WhatsApp Desk
+            </a>
+          </div>
+        </section>
 
         <section className="border border-border bg-surface rounded-2xl p-6 sm:p-8">
           <h2 className="text-2xl font-bold">Buyer FAQ</h2>
