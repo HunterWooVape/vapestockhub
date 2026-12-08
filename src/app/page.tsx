@@ -1,185 +1,333 @@
-import { isAvailableStock } from '@/lib/inventory-lifecycle'
-import { getPublicInventory } from '@/lib/public-inventory'
-import Link from 'next/link'
 import type { Metadata } from 'next'
+import Link from 'next/link'
+import { Flame, Search, Send, Zap } from 'lucide-react'
+
 import InventoryCard from '@/components/inventory/InventoryCard'
+import LiveStockBoard from '@/components/inventory/LiveStockBoard'
+import LiveStockTicker from '@/components/inventory/LiveStockTicker'
+import { isAvailableStock, isSoldOut, isStockOnRequest } from '@/lib/inventory-lifecycle'
+import { getPublicInventory } from '@/lib/public-inventory'
 import { getTrackedContactHref } from '@/lib/site'
 
 export const metadata: Metadata = {
   title: 'Wholesale Disposable Vapes & Clearance Stock | VapeStockHub',
-  description: 'Source wholesale disposable vapes, clearance stock, and bulk vape offers by brand, price range, market, and warehouse. Request live price and availability via Telegram or WhatsApp.',
+  description:
+    'Live B2B vape clearance and closeout inventory desk. Track wholesale disposable vape stock by warehouse, brand, and price band, or lock lots directly via Telegram or WhatsApp.',
 }
 
 export default async function Home() {
   const inventory = await getPublicInventory()
   const activeItems = inventory.filter(isAvailableStock)
-  const featuredItems = activeItems.filter((item) => item.is_featured)
-    .sort((left, right) => (right.last_verified_at ?? '').localeCompare(left.last_verified_at ?? ''))
+  const onRequestItems = inventory.filter(isStockOnRequest)
+  const soldItems = inventory.filter(isSoldOut)
+
+  // Priority elongated row cards: featured or urgent clearance first, falling back to newest active lots (max 5, stacked vertically — no carousel)
+  const priorityPool = activeItems.filter((item) => item.is_featured || item.is_urgent_clearance)
+  const priorityItems = (priorityPool.length > 0 ? priorityPool : activeItems)
+    .sort((left, right) => {
+      const urgentDiff = Number(Boolean(right.is_urgent_clearance)) - Number(Boolean(left.is_urgent_clearance))
+      if (urgentDiff) return urgentDiff
+      const featuredDiff = Number(Boolean(right.is_featured)) - Number(Boolean(left.is_featured))
+      if (featuredDiff) return featuredDiff
+      return right.created_at.localeCompare(left.created_at)
+    })
     .slice(0, 5)
-  const featuredIds = new Set(featuredItems.map((item) => item.id))
-  const latestItems = activeItems.filter((item) => !featuredIds.has(item.id))
-    .sort((left, right) => right.created_at.localeCompare(left.created_at)).slice(0, 6)
-  const pastItems = inventory.filter((item) => item.status === 'sold')
-    .sort((left, right) => right.created_at.localeCompare(left.created_at)).slice(0, 6)
+
+  const totalUnits = activeItems.reduce((sum, item) => sum + (item.quantity ?? 0), 0)
+  const warehouseCount = new Set(
+    (activeItems.length > 0 ? activeItems : inventory)
+      .map((item) => item.warehouse_location?.trim())
+      .filter(Boolean)
+  ).size
+
+  const telegramDeskHref = getTrackedContactHref({
+    channel: 'telegram',
+    sourcePageType: 'home',
+    sourcePageSlug: 'clearance-desk',
+    message: "Hi VapeStockHub, I'm sourcing wholesale vape clearance stock. Please send your latest live stock sheet.",
+  })
+  const whatsappDeskHref = getTrackedContactHref({
+    channel: 'whatsapp',
+    sourcePageType: 'home',
+    sourcePageSlug: 'clearance-desk',
+    message: "Hi VapeStockHub, I'm sourcing wholesale vape clearance stock. Please send your latest live stock sheet.",
+  })
 
   return (
-    <main className="flex-1 flex flex-col items-center">
-      {/* Hero Section */}
-      <section className="w-full py-20 px-4 flex flex-col items-center justify-center text-center bg-surface border-b border-border">
-        <div className="max-w-3xl space-y-6">
-          <h1 className="text-4xl md:text-6xl font-bold tracking-tight text-foreground">
-            Wholesale Disposable Vapes & <span className="text-teal-DEFAULT">Clearance Stock</span>
+    <main className="flex flex-1 flex-col items-center">
+      {/* Real-time Stock Ticker */}
+      <LiveStockTicker items={inventory} />
+
+      {/* Compact Terminal Hero (Option A Style) */}
+      <section className="w-full border-b border-border bg-[radial-gradient(circle_at_50%_-20%,rgba(34,199,169,0.14),transparent_58%),#0E141E] px-4 py-10 sm:px-6 sm:py-12">
+        <div className="mx-auto max-w-[960px] text-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-teal-DEFAULT/35 bg-teal-DEFAULT/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.1em] text-teal-DEFAULT">
+            <span className="relative flex size-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-teal-DEFAULT opacity-60 motion-reduce:animate-none" />
+              <span className="relative inline-flex size-2 rounded-full bg-teal-DEFAULT" />
+            </span>
+            Live Vape Clearance &amp; Closeout Stock Desk
+          </div>
+
+          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-foreground sm:text-5xl">
+            Wholesale Disposable Vapes &amp; <span className="text-teal-DEFAULT">Clearance Stock</span>
           </h1>
-          <p className="text-xl text-muted">
-            Browse active disposable vape stock, clearance-ready offers, and bulk wholesale listings by brand, price range, market, and warehouse.
+
+          <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-muted sm:text-base">
+            Real-time closeout and overstock lots across global warehouses. First-come, first-served — check live quantities, clearance prices, and direct controlled lots before locking via Telegram or WhatsApp.
           </p>
-          <p className="text-sm text-muted max-w-2xl mx-auto">
-            Send a direct inquiry to confirm live price, MOQ, and availability through WhatsApp or Telegram.
-          </p>
-          <div className="flex justify-center gap-4 pt-4">
-            <Link href="/inventory" className="px-6 py-3 rounded-lg bg-teal-DEFAULT text-background font-semibold hover:bg-teal-hover transition-colors">
-              Browse Wholesale Stock
+
+          {/* Live Desk Metrics Strip */}
+          <div className="mx-auto mt-5 inline-flex flex-wrap items-center justify-center gap-x-6 gap-y-2 rounded-xl border border-border bg-background/75 px-5 py-2.5 text-xs tabular-nums">
+            <div>
+              <strong className="mr-1.5 text-sm font-bold text-teal-DEFAULT">
+                {activeItems.length + onRequestItems.length}
+              </strong>
+              <span className="text-muted">Active &amp; Source Lots</span>
+            </div>
+            {totalUnits > 0 && (
+              <div>
+                <strong className="mr-1.5 text-sm font-bold text-foreground">
+                  {totalUnits.toLocaleString('en-US')}+
+                </strong>
+                <span className="text-muted">Ready Units</span>
+              </div>
+            )}
+            <div>
+              <strong className="mr-1.5 text-sm font-bold text-foreground">{warehouseCount}</strong>
+              <span className="text-muted">Warehouses</span>
+            </div>
+            <div>
+              <strong className="mr-1.5 text-sm font-bold text-rose-300">{soldItems.length}</strong>
+              <span className="text-muted">Past Lots Cleared</span>
+            </div>
+          </div>
+
+          {/* Instant Search Bar */}
+          <form action="/inventory" method="get" className="mx-auto mt-5 flex max-w-2xl flex-col gap-2.5 sm:flex-row">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+              <input
+                type="text"
+                name="q"
+                placeholder="Search brand, model, flavor, or warehouse (e.g. Lost Angel, Geek Bar, USA)..."
+                className="w-full rounded-xl border border-border bg-background py-3 pl-10 pr-4 text-sm text-foreground outline-none transition-colors placeholder:text-muted focus:border-teal-DEFAULT"
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-xl bg-teal-DEFAULT px-6 py-3 text-sm font-bold text-background transition-colors hover:bg-teal-hover"
+            >
+              Find Stock
+            </button>
+          </form>
+
+          {/* Direct Action Row */}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs">
+            <Link
+              href="/price/under-3"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 font-semibold text-rose-200 transition-colors hover:border-rose-400 hover:bg-rose-500/20"
+            >
+              <Flame className="size-3.5" aria-hidden="true" />
+              Clearance Under $3
             </Link>
-            <a href={getTrackedContactHref({ channel: 'telegram', sourcePageType: 'home', sourcePageSlug: 'hero' })} className="px-6 py-3 rounded-lg border border-border text-foreground font-semibold hover:bg-background transition-colors">
-              Request Bulk Quote
+            <a
+              href={telegramDeskHref}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-teal-DEFAULT/35 bg-teal-DEFAULT/10 px-3.5 py-2 font-semibold text-teal-DEFAULT transition-colors hover:bg-teal-DEFAULT/20"
+            >
+              <Send className="size-3.5" aria-hidden="true" />
+              Join Daily TG Stock Alerts
+            </a>
+            <a
+              href={whatsappDeskHref}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 py-2 font-semibold text-foreground transition-colors hover:border-teal-DEFAULT/50"
+            >
+              WhatsApp Desk
             </a>
           </div>
         </div>
       </section>
 
-      {/* Featured inventory uses the existing manual selection and public data. */}
-      {(featuredItems.length > 0 || activeItems.length === 0) && (
-        <section aria-labelledby="featured-inventory-heading" className="mx-auto w-full max-w-[1160px] px-4 pt-10 sm:px-6 lg:px-8">
-          <div className="relative overflow-hidden rounded-2xl border border-teal-DEFAULT/25 bg-surface/35 p-3 sm:p-6">
-            <div aria-hidden="true" className="absolute inset-x-6 top-0 h-px bg-teal-DEFAULT/60" />
-            <div className="flex flex-wrap items-end justify-between gap-4 px-2 pb-6 pt-3 sm:px-0 sm:pt-1">
-              <div><h2 id="featured-inventory-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">Featured inventory</h2><p className="mt-2 text-sm text-muted">Selected wholesale lots.</p></div>
-              <div className="flex items-center gap-4"><span className="rounded-md border border-teal-DEFAULT/20 bg-teal-DEFAULT/5 px-2.5 py-1.5 text-xs tabular-nums text-teal-DEFAULT">{featuredItems.length} listings</span><Link href="/inventory" className="text-sm text-muted hover:text-teal-DEFAULT">View All →</Link></div>
-            </div>
-            {featuredItems.length > 0 ? (
-              <div data-home-featured className="flex flex-col gap-3 sm:gap-4">{featuredItems.map((item) => <InventoryCard key={item.id} item={item} layout="row" />)}</div>
-            ) : (
-              <div className="rounded-xl border border-dashed border-border bg-background/30 px-5 py-8 sm:p-10">
-                <h3 className="text-xl font-semibold">Request wholesale stock</h3>
-                <p className="mt-3 text-sm text-muted">Send your model, quantity and warehouse requirements.</p>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <a href={getTrackedContactHref({channel:'telegram',sourcePageType:'home',sourcePageSlug:'stock-request',message:"Hi VapeStockHub, I'm sourcing wholesale vape stock. Please help me find available lots."})} className="rounded-lg bg-teal-DEFAULT px-5 py-3 text-sm font-semibold text-background hover:bg-teal-hover">Request via Telegram</a>
-                  <a href={getTrackedContactHref({channel:'whatsapp',sourcePageType:'home',sourcePageSlug:'stock-request',message:"Hi VapeStockHub, I'm sourcing wholesale vape stock. Please help me find available lots."})} className="rounded-lg border border-border px-5 py-3 text-sm font-semibold hover:bg-background">Request via WhatsApp</a>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* Quick Links Section */}
-      <section className="mx-auto w-full max-w-[1160px] px-4 py-8 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <Link href="/market" className="p-4 rounded-xl border border-border bg-surface hover:border-teal-DEFAULT/50 transition-colors group">
-            <h3 className="text-sm font-semibold group-hover:text-teal-DEFAULT transition-colors">Browse by Market →</h3>
-            <p className="text-muted text-sm mt-2">Find wholesale vape stock for your target market, sourcing route, and current regional demand.</p>
-          </Link>
-          <Link href="/brand" className="p-4 rounded-xl border border-border bg-surface hover:border-teal-DEFAULT/50 transition-colors group">
-            <h3 className="text-sm font-semibold group-hover:text-teal-DEFAULT transition-colors">Browse by Brand →</h3>
-            <p className="text-muted text-sm mt-2">Compare active wholesale inventory from brands currently available for inquiry and bulk sourcing.</p>
-          </Link>
-          <Link href="/price" className="p-4 rounded-xl border border-teal-DEFAULT/30 bg-teal-DEFAULT/5 hover:border-teal-DEFAULT transition-colors group relative overflow-hidden">
-            <div className="absolute top-4 right-4 w-2 h-2 rounded-full bg-teal-DEFAULT"></div>
-            <h3 className="text-sm font-semibold group-hover:text-teal-DEFAULT transition-colors">Browse by Price →</h3>
-            <p className="text-muted text-sm mt-2">Screen bulk disposable vape stock by unit price, margin target, and clearance potential.</p>
-          </Link>
-        </div>
-      </section>
-      
-      {/* Latest Inventory Section */}
-      {latestItems.length > 0 && (
-      <section className="mx-auto w-full max-w-[1160px] px-4 py-10 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-end mb-8">
+      {/* Centered Elongated Priority Clearance Stack (Option A Large Images + Vertical List, No Carousel) */}
+      <section aria-labelledby="priority-clearance-heading" className="mx-auto w-full max-w-[1040px] px-4 pt-9 sm:px-6 lg:px-8">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-bold">Latest Active Inventory</h2>
-            <p className="text-muted mt-1">Recently added wholesale lots.</p>
-          </div>
-          <Link href="/inventory" className="text-teal-DEFAULT font-medium hover:text-teal-hover hidden sm:block">
-            View All →
-          </Link>
-        </div>
-        <div data-home-latest className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {latestItems.map((item) => (
-            <InventoryCard key={item.id} item={item} />
-          ))}
-        </div>
-      </section>
-
-      )}
-      {pastItems.length > 0 && (
-        <section className="mx-auto w-full max-w-[1160px] px-4 py-10 sm:px-6 lg:px-8">
-          <div className="mb-6 flex items-center justify-between gap-4">
-            <h2 className="text-2xl font-bold">Past stock</h2>
-            <Link href="/inventory" className="text-sm font-medium text-teal-DEFAULT hover:text-teal-hover">View all →</Link>
-          </div>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {pastItems.map((item) => <InventoryCard key={item.id} item={item} />)}
-          </div>
-        </section>
-      )}
-      {/* How it Works Section */}
-      <section className="w-full py-16 px-4 bg-surface border-t border-b border-border">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold mb-4">How VapeStockHub Works</h2>
-            <p className="text-muted max-w-2xl mx-auto">A streamlined B2B workflow for buyers who need to move from wholesale inventory discovery to direct supplier inquiry fast.</p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
-            <div className="p-6">
-              <div className="w-16 h-16 mx-auto bg-teal-DEFAULT/10 text-teal-DEFAULT rounded-full flex items-center justify-center text-2xl font-bold mb-4">1</div>
-              <h3 className="text-xl font-bold mb-2">Find Active Stock</h3>
-              <p className="text-muted">Browse current wholesale inventory by market, brand, or price band and focus on listings that match your sourcing target.</p>
-            </div>
-            <div className="p-6">
-              <div className="w-16 h-16 mx-auto bg-teal-DEFAULT/10 text-teal-DEFAULT rounded-full flex items-center justify-center text-2xl font-bold mb-4">2</div>
-              <h3 className="text-xl font-bold mb-2">Review Key Terms</h3>
-              <p className="text-muted">Check quantity, MOQ, warehouse, market fit, and price visibility before deciding which inventory to pursue.</p>
-            </div>
-            <div className="p-6">
-              <div className="w-16 h-16 mx-auto bg-teal-DEFAULT/10 text-teal-DEFAULT rounded-full flex items-center justify-center text-2xl font-bold mb-4">3</div>
-              <h3 className="text-xl font-bold mb-2">Send Your Inquiry</h3>
-              <p className="text-muted">Open Telegram or WhatsApp with pre-filled context, confirm availability, and continue the deal discussion directly.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ Section */}
-      <section className="w-full py-16 px-4 max-w-4xl mx-auto">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl font-bold mb-4">Frequently Asked Questions</h2>
-          <p className="text-muted">Key details for buyers using VapeStockHub to source wholesale inventory and move into direct inquiry.</p>
-        </div>
-        <div className="space-y-6">
-          <div className="p-6 bg-surface border border-border rounded-xl">
-            <h3 className="text-lg font-bold mb-2">Where can I find cheap disposable vapes in bulk?</h3>
-            <p className="text-muted">
-              Start from the <Link href="/price/under-3" className="text-teal-DEFAULT hover:text-teal-hover">budget and clearance price band</Link>, then confirm MOQ, live price, remaining quantity, and warehouse availability before sourcing.
+            <h2 id="priority-clearance-heading" className="flex items-center gap-2 text-xl font-extrabold tracking-tight sm:text-2xl">
+              <Zap className="size-5 text-rose-400" aria-hidden="true" />
+              Priority Clearance Lots
+            </h2>
+            <p className="mt-1 text-xs text-muted sm:text-sm">
+              Fast-moving closeouts and direct controlled wholesale lots — first-come, first-served.
             </p>
           </div>
-          <div className="p-6 bg-surface border border-border rounded-xl">
-            <h3 className="text-lg font-bold mb-2">Do you offer wholesale disposable vapes for bulk buyers?</h3>
-            <p className="text-muted">Yes. VapeStockHub is built for B2B buyers reviewing wholesale disposable vape stock, MOQ, price visibility, market fit, and direct inquiry options.</p>
+          <Link href="/inventory" className="text-xs font-semibold text-teal-DEFAULT hover:text-teal-hover sm:text-sm">
+            View Full Board →
+          </Link>
+        </div>
+
+        {priorityItems.length > 0 ? (
+          <div data-home-featured className="flex flex-col gap-3.5">
+            {priorityItems.map((item) => (
+              <InventoryCard key={item.id} item={item} layout="row" />
+            ))}
           </div>
-          <div className="p-6 bg-surface border border-border rounded-xl">
-            <h3 className="text-lg font-bold mb-2">Why do some vape listings mention Shenzhen, China, or overseas warehouses?</h3>
-            <p className="text-muted">Warehouse and supply-side context helps buyers understand where active stock is held before asking about live availability, lead time, and sourcing fit.</p>
+        ) : (
+          <div className="rounded-2xl border border-teal-DEFAULT/30 bg-[linear-gradient(135deg,rgba(34,199,169,0.09),rgba(17,24,39,0.92))] p-6 sm:p-8">
+            <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
+              <div className="max-w-xl">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-teal-DEFAULT">
+                  Incoming Batch Queue
+                </p>
+                <h3 className="mt-1.5 text-xl font-bold text-foreground">
+                  New clearance stock sheets drop directly to Telegram &amp; WhatsApp first
+                </h3>
+                <p className="mt-2 text-sm leading-6 text-muted">
+                  Recent public lots have cleared out. Send your target brands, puff range, quantity, and preferred warehouse to lock incoming closeout batches early.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3 shrink-0">
+                <a
+                  href={telegramDeskHref}
+                  className="rounded-xl bg-teal-DEFAULT px-5 py-3 text-sm font-bold text-background transition-colors hover:bg-teal-hover"
+                >
+                  Request via Telegram
+                </a>
+                <a
+                  href={whatsappDeskHref}
+                  className="rounded-xl border border-border bg-background px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-surface"
+                >
+                  Request via WhatsApp
+                </a>
+              </div>
+            </div>
           </div>
-          <div className="p-6 bg-surface border border-border rounded-xl">
-            <h3 className="text-lg font-bold mb-2">Can I request live price and availability before ordering?</h3>
-            <p className="text-muted">Yes. Open Telegram or WhatsApp from any listing to confirm live price, MOQ, remaining stock, warehouse location, and final commercial terms.</p>
+        )}
+      </section>
+
+      {/* Live Clearance Stock Board (Cards <-> B2B Stock Sheet + Quick Filters + Past Deals Tab) */}
+      <section aria-labelledby="live-board-heading" className="mx-auto w-full max-w-[1200px] px-4 py-10 sm:px-6 lg:px-8">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="live-board-heading" className="text-xl font-extrabold tracking-tight sm:text-2xl">
+              Live Clearance Stock Board
+            </h2>
+            <p className="mt-1 text-xs text-muted sm:text-sm">
+              Filter by clearance band, direct controlled lots, warehouse, or brand — switch to Stock Sheet for rapid B2B scanning.
+            </p>
           </div>
-          <div className="p-6 bg-surface border border-border rounded-xl">
-            <h3 className="text-lg font-bold mb-2">Are these listings for retail checkout?</h3>
-            <p className="text-muted">No. VapeStockHub is an inventory discovery and inquiry-routing platform for lawful B2B sourcing conversations, not a retail cart or checkout store.</p>
+          <Link href="/brand" className="text-xs font-semibold text-muted hover:text-teal-DEFAULT sm:text-sm">
+            Browse All Brands →
+          </Link>
+        </div>
+
+        <LiveStockBoard
+          items={inventory}
+          telegramHref={telegramDeskHref}
+          whatsappHref={whatsappDeskHref}
+          maxItemsPerTab={9}
+          viewAllHref="/inventory"
+        />
+
+        {/* Private Clearance Broadcast Banner */}
+        <div className="mt-10 flex flex-col justify-between gap-5 rounded-2xl border border-teal-DEFAULT/35 bg-[linear-gradient(135deg,rgba(34,199,169,0.12),#111827)] p-6 sm:p-8 md:flex-row md:items-center">
+          <div>
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-teal-DEFAULT">
+              Private Clearance Broadcast
+            </p>
+            <h2 className="mt-1.5 text-xl font-bold text-foreground sm:text-2xl">
+              Clearance lots move in hours — get the Daily Stock Sheet first
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm text-muted">
+              Connect with our wholesale sourcing desk on Telegram or WhatsApp to receive fresh under-$3 closeout lists and direct controlled lots before public inventory sells out.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-3">
+            <a
+              href={telegramDeskHref}
+              className="rounded-xl bg-teal-DEFAULT px-5 py-3 text-sm font-bold text-background transition-colors hover:bg-teal-hover"
+            >
+              Join Telegram Alerts
+            </a>
+            <a
+              href={whatsappDeskHref}
+              className="rounded-xl border border-border bg-background px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-surface"
+            >
+              WhatsApp Alerts
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* Compact How It Works */}
+      <section className="w-full border-y border-border bg-surface/60 px-4 py-12 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[1100px]">
+          <div className="mb-8 text-center">
+            <h2 className="text-2xl font-bold">How VapeStockHub Works</h2>
+            <p className="mx-auto mt-2 max-w-2xl text-sm text-muted">
+              A streamlined B2B workflow built for buyers moving quickly from live clearance discovery to direct stock locking.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-6 text-center md:grid-cols-3">
+            <div className="rounded-xl border border-border bg-background/60 p-5">
+              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-teal-DEFAULT/15 text-base font-extrabold text-teal-DEFAULT">1</div>
+              <h3 className="text-base font-bold">Scan Live Clearance Lots</h3>
+              <p className="mt-1.5 text-xs leading-6 text-muted">
+                Filter active stock by warehouse hub, brand, under-$3 clearance band, or direct controlled inquiry lots.
+              </p>
+            </div>
+            <div className="rounded-xl border border-border bg-background/60 p-5">
+              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-teal-DEFAULT/15 text-base font-extrabold text-teal-DEFAULT">2</div>
+              <h3 className="text-base font-bold">Review Real Lot Specs</h3>
+              <p className="mt-1.5 text-xs leading-6 text-muted">
+                Inspect flavor breakdowns, ready unit counts, warehouse location, MOQ, and pricing mode on each lot page.
+              </p>
+            </div>
+            <div className="rounded-xl border border-border bg-background/60 p-5">
+              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-teal-DEFAULT/15 text-base font-extrabold text-teal-DEFAULT">3</div>
+              <h3 className="text-base font-bold">Lock Directly via TG / WA</h3>
+              <p className="mt-1.5 text-xs leading-6 text-muted">
+                Open Telegram or WhatsApp with pre-filled lot context to confirm live remaining quantities and final terms.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SEO FAQ Section */}
+      <section className="mx-auto w-full max-w-4xl px-4 py-12 sm:px-6">
+        <div className="mb-8 text-center">
+          <h2 className="text-2xl font-bold">Frequently Asked Questions</h2>
+          <p className="mt-2 text-sm text-muted">
+            Key details for B2B buyers sourcing wholesale clearance vape stock on VapeStockHub.
+          </p>
+        </div>
+        <div className="space-y-4">
+          <div className="rounded-xl border border-border bg-surface p-5">
+            <h3 className="text-base font-bold">Where can I find cheap disposable vapes in bulk?</h3>
+            <p className="mt-1.5 text-sm leading-6 text-muted">
+              Start from our <Link href="/price/under-3" className="text-teal-DEFAULT hover:text-teal-hover">Under $3 clearance price band</Link>, then confirm live remaining quantity, flavor split, and warehouse dispatch terms directly.
+            </p>
+          </div>
+          <div className="rounded-xl border border-border bg-surface p-5">
+            <h3 className="text-base font-bold">Why do some lots show a public price while others show Direct Lot Inquiry Price?</h3>
+            <p className="mt-1.5 text-sm leading-6 text-muted">
+              Fast-moving clearance offers often publish a transparent reference unit price, while larger direct controlled lots use inquiry pricing so volume tiers and full-lot takeovers can be negotiated privately.
+            </p>
+          </div>
+          <div className="rounded-xl border border-border bg-surface p-5">
+            <h3 className="text-base font-bold">Why do listings highlight warehouse location across USA, EU, UAE, and Shenzhen?</h3>
+            <p className="mt-1.5 text-sm leading-6 text-muted">
+              Clearance buyers frequently source across regions. Knowing the exact physical warehouse helps you estimate freight time, pickup options, and landed unit margin before sending an inquiry.
+            </p>
+          </div>
+          <div className="rounded-xl border border-border bg-surface p-5">
+            <h3 className="text-base font-bold">Are these listings for retail checkout?</h3>
+            <p className="mt-1.5 text-sm leading-6 text-muted">
+              No. VapeStockHub is strictly a B2B wholesale clearance discovery and inquiry-routing desk, not a retail cart or consumer checkout store.
+            </p>
           </div>
         </div>
       </section>
     </main>
-  );
+  )
 }

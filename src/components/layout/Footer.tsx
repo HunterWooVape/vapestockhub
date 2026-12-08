@@ -4,53 +4,71 @@ import { getTrackedContactHref, siteConfig } from '@/lib/site'
 
 export default function Footer() {
   return (
-    <footer className="border-t border-border bg-surface/50 mt-auto">
-      <div className="container mx-auto px-4 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-          <div className="md:col-span-2 space-y-4">
+    <footer className="mt-auto border-t border-border bg-surface/50">
+      <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
+          <div className="space-y-4 md:col-span-2">
             <Link href="/" className="flex items-center gap-2">
-              <div className="w-6 h-6 bg-teal-DEFAULT rounded flex items-center justify-center">
-                <span className="text-background font-bold text-sm">V</span>
+              <div className="flex h-6 w-6 items-center justify-center rounded bg-teal-DEFAULT">
+                <span className="text-sm font-extrabold text-background">V</span>
               </div>
-              <span className="font-bold text-lg tracking-tight">
+              <span className="text-lg font-extrabold tracking-tight">
                 VapeStock<span className="text-teal-DEFAULT">Hub</span>
               </span>
             </Link>
-            <p className="text-sm text-muted max-w-sm">
-              A B2B inventory hub for global vape stock. Browse active wholesale listings by market, brand, and price range before moving into direct inquiry.
+            <p className="max-w-sm text-sm leading-6 text-muted">
+              A live B2B vape clearance and closeout inventory desk. Track wholesale lots by warehouse, brand, and clearance price band before moving into direct inquiry.
             </p>
           </div>
-          
+
           <div>
-            <h4 className="font-semibold mb-4">Quick Links</h4>
+            <h4 className="mb-4 text-sm font-semibold text-foreground">Quick Links</h4>
             <ul className="space-y-2 text-sm text-muted">
-              <li><Link href="/inventory" className="hover:text-foreground transition-colors">Browse Inventory</Link></li>
-              <li><Link href="/market" className="hover:text-foreground transition-colors">Find by Market</Link></li>
-              <li><Link href="/brand" className="hover:text-foreground transition-colors">Find by Brand</Link></li>
-              <li><Link href="/price" className="hover:text-foreground transition-colors">Find by Price</Link></li>
-              <li><Link href="/blog" className="hover:text-foreground transition-colors">Sourcing Guides</Link></li>
-              <li><Link href="/about" className="hover:text-foreground transition-colors">About</Link></li>
-              <li><Link href="/contact" className="hover:text-foreground transition-colors">Contact</Link></li>
+              <li><Link href="/inventory" className="transition-colors hover:text-foreground">Live Wholesale Stock</Link></li>
+              <li><Link href="/price/under-3" className="transition-colors hover:text-foreground">Clearance Under $3</Link></li>
+              <li><Link href="/brand" className="transition-colors hover:text-foreground">Browse by Brand</Link></li>
+              <li><Link href="/price" className="transition-colors hover:text-foreground">Price Bands</Link></li>
+              <li><Link href="/blog" className="transition-colors hover:text-foreground">Sourcing Guides</Link></li>
+              <li><Link href="/about" className="transition-colors hover:text-foreground">About</Link></li>
+              <li><Link href="/contact" className="transition-colors hover:text-foreground">Contact</Link></li>
             </ul>
           </div>
 
           <div>
-            <h4 className="font-semibold mb-4">Contact</h4>
+            <h4 className="mb-4 text-sm font-semibold text-foreground">Direct Desk</h4>
             <ul className="space-y-2 text-sm text-muted">
-              <li><a href={getTrackedContactHref({ channel: 'telegram', sourcePageType: 'contact', sourcePageSlug: 'footer' })} className="hover:text-teal-DEFAULT transition-colors">Telegram Support</a></li>
-              <li><a href={getTrackedContactHref({ channel: 'whatsapp', sourcePageType: 'contact', sourcePageSlug: 'footer' })} className="hover:text-teal-DEFAULT transition-colors">WhatsApp Sales</a></li>
-              <li><a href={`mailto:${siteConfig.contactEmail}`} className="hover:text-foreground transition-colors">{siteConfig.contactEmail}</a></li>
+              <li>
+                <a
+                  href={getTrackedContactHref({ channel: 'telegram', sourcePageType: 'contact', sourcePageSlug: 'footer' })}
+                  className="transition-colors hover:text-teal-DEFAULT"
+                >
+                  Telegram Clearance Desk
+                </a>
+              </li>
+              <li>
+                <a
+                  href={getTrackedContactHref({ channel: 'whatsapp', sourcePageType: 'contact', sourcePageSlug: 'footer' })}
+                  className="transition-colors hover:text-teal-DEFAULT"
+                >
+                  WhatsApp Wholesale Sales
+                </a>
+              </li>
+              <li>
+                <a href={`mailto:${siteConfig.contactEmail}`} className="transition-colors hover:text-foreground">
+                  {siteConfig.contactEmail}
+                </a>
+              </li>
             </ul>
           </div>
         </div>
-        
-        <div className="border-t border-border mt-12 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-muted">
+
+        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-border pt-8 text-xs text-muted md:flex-row">
           <p>© {new Date().getFullYear()} VapeStockHub. All rights reserved.</p>
           <div className="flex flex-wrap justify-center gap-4">
-            <Link href="/terms" className="hover:text-foreground transition-colors">Terms of Service</Link>
-            <Link href="/shipping-returns" className="hover:text-foreground transition-colors">Shipping & Returns</Link>
-            <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</Link>
-            <Link href="/compliance" className="hover:text-foreground transition-colors">Compliance</Link>
+            <Link href="/terms" className="transition-colors hover:text-foreground">Terms of Service</Link>
+            <Link href="/shipping-returns" className="transition-colors hover:text-foreground">Shipping &amp; Returns</Link>
+            <Link href="/privacy" className="transition-colors hover:text-foreground">Privacy Policy</Link>
+            <Link href="/compliance" className="transition-colors hover:text-foreground">Compliance</Link>
           </div>
         </div>
       </div>

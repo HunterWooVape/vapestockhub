@@ -4,8 +4,8 @@ import { notFound } from 'next/navigation'
 
 import InventoryDetailView from '@/components/inventory/InventoryDetailView'
 import { type InventoryRecord, toSlug } from '@/lib/inventory'
-import { buildInventoryJsonLd, buildInventoryMetadataDescription } from '@/lib/inventory-seo'
 import { isAvailableStock } from '@/lib/inventory-lifecycle'
+import { buildInventoryJsonLd, buildInventoryMetadataDescription } from '@/lib/inventory-seo'
 import { getPublicInventory } from '@/lib/public-inventory'
 import { siteConfig } from '@/lib/site'
 
@@ -17,37 +17,14 @@ const getInventoryItem = cache(async (slug: string) => {
 function getSeoProductType(productType: string) {
   const normalizedType = productType.trim().toLowerCase()
 
-  if (normalizedType === 'disposable vape') {
-    return 'Disposable Vape'
-  }
-
-  if (normalizedType === 'pod kit') {
-    return 'Pod Kit'
-  }
-
-  if (normalizedType === 'pod system') {
-    return 'Pod System'
-  }
-
-  if (normalizedType === 'pod') {
-    return 'Pod'
-  }
-
-  if (normalizedType === 'vape kit' || normalizedType === 'vape kits') {
-    return 'Vape Kit'
-  }
-
-  if (normalizedType === 'e-liquid' || normalizedType === 'eliquid') {
-    return 'E-liquid'
-  }
-
-  if (normalizedType === 'device') {
-    return 'Vape Device'
-  }
-
-  if (normalizedType === 'accessory') {
-    return 'Vape Accessory'
-  }
+  if (normalizedType === 'disposable vape') return 'Disposable Vape'
+  if (normalizedType === 'pod kit') return 'Pod Kit'
+  if (normalizedType === 'pod system') return 'Pod System'
+  if (normalizedType === 'pod') return 'Pod'
+  if (normalizedType === 'vape kit' || normalizedType === 'vape kits') return 'Vape Kit'
+  if (normalizedType === 'e-liquid' || normalizedType === 'eliquid') return 'E-liquid'
+  if (normalizedType === 'device') return 'Vape Device'
+  if (normalizedType === 'accessory') return 'Vape Accessory'
 
   return 'Vape'
 }
@@ -56,7 +33,6 @@ function buildInventoryMetadataTitle(item: InventoryRecord) {
   return `${item.title} Wholesale ${getSeoProductType(item.product_type)} Stock | VapeStockHub`
 }
 
-// Dynamically generate SEO metadata based on the inventory item
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const resolvedParams = await params
   const item = await getInventoryItem(resolvedParams.slug)
@@ -84,11 +60,23 @@ export default async function InventoryDetailPage({
   if (!item) notFound()
 
   const brandSlug = toSlug(item.brand)
+  const warehouseSlug = toSlug(item.warehouse_location)
+  const productTypeKey = item.product_type.trim().toLowerCase()
+
+  // Prioritize active alternatives: same brand -> same product type -> same warehouse -> urgent clearance -> newest (no market dependency)
   const relatedItems = (await getPublicInventory())
     .filter((other) => isAvailableStock(other) && other.id !== item.id)
-    .filter((other) => toSlug(other.brand) === brandSlug || (item.market && toSlug(other.market) === toSlug(item.market)))
-    .sort((left, right) => right.created_at.localeCompare(left.created_at))
+    .map((other) => {
+      let score = 0
+      if (toSlug(other.brand) === brandSlug) score += 100
+      if (other.product_type.trim().toLowerCase() === productTypeKey) score += 40
+      if (warehouseSlug && toSlug(other.warehouse_location) === warehouseSlug) score += 20
+      if (other.is_urgent_clearance) score += 15
+      return { other, score }
+    })
+    .sort((left, right) => right.score - left.score || right.other.created_at.localeCompare(left.other.created_at))
     .slice(0, 3)
+    .map(({ other }) => other)
 
   return (
     <>

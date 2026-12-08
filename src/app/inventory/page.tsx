@@ -1,20 +1,19 @@
-import { getPublicInventory } from '@/lib/public-inventory'
-import { inventoryAvailabilityRank, isAvailableStock, isStockOnRequest } from '@/lib/inventory-lifecycle'
-import { getTrackedContactHref } from '@/lib/site'
-import InventoryCard from '@/components/inventory/InventoryCard'
+import type { Metadata } from 'next'
+import Link from 'next/link'
+
+import LiveStockBoard from '@/components/inventory/LiveStockBoard'
 import {
   buildInventoryFacets,
   InventoryRecord,
   resolveFacetLabelBySlug,
 } from '@/lib/inventory'
+import { inventoryAvailabilityRank, isAvailableStock, isStockOnRequest } from '@/lib/inventory-lifecycle'
 import {
-  buildFeaturedMarketFacetsFromInventory,
   inventoryTargetsFeaturedMarket,
   resolveFeaturedMarketLabelBySlug,
 } from '@/lib/inventory-markets'
-import Link from 'next/link'
-import type { Metadata } from 'next'
-import { siteConfig } from '@/lib/site'
+import { getPublicInventory } from '@/lib/public-inventory'
+import { getTrackedContactHref, siteConfig } from '@/lib/site'
 
 type InventorySearchParams = {
   [key: string]: string | string[] | undefined
@@ -28,61 +27,30 @@ function normalizeSearchQuery(value: string | string[] | undefined) {
   return getSingleParam(value)?.trim().replace(/\s+/g, ' ').slice(0, 80) ?? ''
 }
 
-function getPageNumber(value: string | string[] | undefined) {
-  const parsed = Number.parseInt(getSingleParam(value) || '1', 10)
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1
-}
-
 function buildInventoryHref({
   q,
   brand,
-  market,
   warehouse,
   sort,
-  page,
 }: {
   q?: string
   brand?: string
-  market?: string
   warehouse?: string
   sort?: string
-  page?: number
 }) {
   const searchParams = new URLSearchParams()
 
-  if (q) {
-    searchParams.set('q', q)
-  }
-
-  if (brand) {
-    searchParams.set('brand', brand)
-  }
-
-  if (market) {
-    searchParams.set('market', market)
-  }
-
-  if (warehouse) {
-    searchParams.set('warehouse', warehouse)
-  }
-
-  if (sort && sort !== 'newest') {
-    searchParams.set('sort', sort)
-  }
-
-  if (page && page > 1) {
-    searchParams.set('page', page.toString())
-  }
+  if (q) searchParams.set('q', q)
+  if (brand) searchParams.set('brand', brand)
+  if (warehouse) searchParams.set('warehouse', warehouse)
+  if (sort && sort !== 'newest') searchParams.set('sort', sort)
 
   const query = searchParams.toString()
   return query ? `/inventory?${query}` : '/inventory'
 }
 
-// 中文注释：首版搜索用轻量关键词匹配，优先覆盖买家最常搜的字段，不引入复杂相关度系统。
 function inventoryMatchesSearchQuery(item: InventoryRecord, searchQuery: string) {
-  if (!searchQuery) {
-    return true
-  }
+  if (!searchQuery) return true
 
   const queryTokens = searchQuery
     .toLowerCase()
@@ -90,19 +58,16 @@ function inventoryMatchesSearchQuery(item: InventoryRecord, searchQuery: string)
     .map((token) => token.trim())
     .filter(Boolean)
 
-  if (queryTokens.length === 0) {
-    return true
-  }
+  if (queryTokens.length === 0) return true
 
   const haystack = [
     item.title,
     item.brand,
+    item.model_name,
     item.product_type,
     item.flavor,
-    item.market,
     item.warehouse_location,
     item.pricing_note,
-    ...(item.featured_markets ?? []),
   ]
     .filter(Boolean)
     .join(' ')
@@ -127,7 +92,7 @@ function FacetList({
   if (items.length === 0) {
     return (
       <div>
-        <h3 className="text-sm font-semibold text-muted mb-3">{title}</h3>
+        <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">{title}</h3>
         <p className="text-sm text-muted">{emptyLabel}</p>
       </div>
     )
@@ -142,9 +107,9 @@ function FacetList({
         <li key={facet.slug}>
           <Link
             href={buildHref(facet.slug)}
-            className={`text-sm hover:text-teal-DEFAULT ${activeSlug === facet.slug ? 'text-teal-DEFAULT font-bold' : ''}`}
+            className={`text-sm transition-colors hover:text-teal-DEFAULT ${activeSlug === facet.slug ? 'font-bold text-teal-DEFAULT' : 'text-foreground/85'}`}
           >
-            {facet.label} ({facet.count})
+            {facet.label} <span className="tabular-nums text-xs text-muted">({facet.count})</span>
           </Link>
         </li>
       ))}
@@ -154,18 +119,16 @@ function FacetList({
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-muted">{title}</h3>
-        <span className="text-[11px] text-muted">{items.length}</span>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">{title}</h3>
+        <span className="text-[11px] tabular-nums text-muted">{items.length}</span>
       </div>
       {renderFacetLinks(primaryItems)}
       {secondaryItems.length > 0 ? (
         <details className="mt-3">
-          <summary className="list-none cursor-pointer rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium text-teal-DEFAULT hover:border-teal-DEFAULT/40 hover:text-teal-hover">
+          <summary className="cursor-pointer list-none rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium text-teal-DEFAULT hover:border-teal-DEFAULT/40 hover:text-teal-hover">
             View all {title.toLowerCase()} ({items.length})
           </summary>
-          <div className="mt-3 border-t border-border pt-3">
-            {renderFacetLinks(secondaryItems)}
-          </div>
+          <div className="mt-3 border-t border-border pt-3">{renderFacetLinks(secondaryItems)}</div>
         </details>
       ) : null}
     </div>
@@ -180,16 +143,17 @@ export async function generateMetadata({
   const params = await searchParams
   const hasQueryModifiers = Boolean(
     normalizeSearchQuery(params.q) ||
-    getSingleParam(params.brand) ||
-    getSingleParam(params.market) ||
-    getSingleParam(params.warehouse) ||
-    getSingleParam(params.sort) ||
-    getPageNumber(params.page) > 1
+      getSingleParam(params.brand) ||
+      getSingleParam(params.market) ||
+      getSingleParam(params.warehouse) ||
+      getSingleParam(params.sort) ||
+      getSingleParam(params.page)
   )
 
   return {
     title: 'Wholesale Disposable Vapes in Bulk | VapeStockHub',
-    description: 'Browse wholesale disposable vapes in bulk by brand, market, price range, MOQ, and warehouse location. Review available and past lots, or request stock and pricing via Telegram or WhatsApp.',
+    description:
+      'Live B2B clearance inventory board for wholesale disposable vapes. Filter active lots by warehouse, brand, and price band, or switch to Stock Sheet view.',
     alternates: {
       canonical: `${siteConfig.url}/inventory`,
     },
@@ -199,8 +163,6 @@ export async function generateMetadata({
     },
   }
 }
-
-const ITEMS_PER_PAGE = 12
 
 export default async function InventoryPage({
   searchParams,
@@ -215,11 +177,10 @@ export default async function InventoryPage({
   const marketSlug = getSingleParam(params.market)
   const warehouseSlug = getSingleParam(params.warehouse)
   const sort = getSingleParam(params.sort)
-  const page = getPageNumber(params.page)
 
   const availableBrands = buildInventoryFacets((facetOptions ?? []).map((item) => item.brand))
-  const availableMarkets = buildFeaturedMarketFacetsFromInventory(facetOptions ?? [])
   const availableWarehouses = buildInventoryFacets((facetOptions ?? []).map((item) => item.warehouse_location))
+
   const brand = brandSlug
     ? resolveFacetLabelBySlug((facetOptions ?? []).map((item) => item.brand), brandSlug) ?? undefined
     : undefined
@@ -250,262 +211,223 @@ export default async function InventoryPage({
 
   const availableCount = filteredItems.filter(isAvailableStock).length
   const onRequestCount = filteredItems.filter(isStockOnRequest).length
-  const soldCount = filteredItems.filter((item) => item.status === 'sold').length
-  const totalItems = filteredItems.length
-  const totalPages = totalItems > 0 ? Math.ceil(totalItems / ITEMS_PER_PAGE) : 1
-  const currentPage = Math.min(page, totalPages)
-  const from = (currentPage - 1) * ITEMS_PER_PAGE
-  const items = filteredItems.slice(from, from + ITEMS_PER_PAGE)
-  const newestHref = buildInventoryHref({ q: searchQuery, brand: brandSlug, market: marketSlug, warehouse: warehouseSlug })
-  const priceAscHref = buildInventoryHref({ q: searchQuery, brand: brandSlug, market: marketSlug, warehouse: warehouseSlug, sort: 'price_asc' })
+  const hasUrlFilters = Boolean(searchQuery || brand || warehouse || market)
+
+  // If the user explicitly searched/filtered and only sold-out matches exist, open Past Deals directly so they see their result immediately.
+  const defaultTab =
+    hasUrlFilters && availableCount === 0 && onRequestCount === 0 && filteredItems.length > 0
+      ? 'sold'
+      : undefined
+
+  const newestHref = buildInventoryHref({ q: searchQuery, brand: brandSlug, warehouse: warehouseSlug })
+  const priceAscHref = buildInventoryHref({ q: searchQuery, brand: brandSlug, warehouse: warehouseSlug, sort: 'price_asc' })
   const clearFiltersHref = '/inventory'
-  const clearBrandHref = buildInventoryHref({ q: searchQuery, market: marketSlug, warehouse: warehouseSlug, sort })
-  const clearMarketHref = buildInventoryHref({ q: searchQuery, brand: brandSlug, warehouse: warehouseSlug, sort })
-  const clearWarehouseHref = buildInventoryHref({ q: searchQuery, brand: brandSlug, market: marketSlug, sort })
-  const clearSearchHref = buildInventoryHref({ brand: brandSlug, market: marketSlug, warehouse: warehouseSlug, sort })
+  const clearBrandHref = buildInventoryHref({ q: searchQuery, warehouse: warehouseSlug, sort })
+  const clearWarehouseHref = buildInventoryHref({ q: searchQuery, brand: brandSlug, sort })
+  const clearSearchHref = buildInventoryHref({ brand: brandSlug, warehouse: warehouseSlug, sort })
+
+  const inquiryContext = `Hi VapeStockHub, I'm sourcing wholesale vape clearance stock${brand ? ` from ${brand}` : ''}${warehouse ? ` in ${warehouse}` : ''}${searchQuery ? ` matching "${searchQuery}"` : ''}. Please confirm available options, quantity, MOQ and pricing.`
+  const telegramHref = getTrackedContactHref({
+    channel: 'telegram',
+    sourcePageType: 'inventory',
+    sourcePageSlug: 'index',
+    message: inquiryContext,
+  })
+  const whatsappHref = getTrackedContactHref({
+    channel: 'whatsapp',
+    sourcePageType: 'inventory',
+    sourcePageSlug: 'index',
+    message: inquiryContext,
+  })
 
   const filterContent = (
-        <div>
-          <h2 className="text-xl font-bold mb-4">Filters</h2>
-          <p className="text-sm text-muted mb-6">
-            Filter active wholesale stock by brand, market, and warehouse before opening product-level inquiries.
-          </p>
+    <div>
+      <h2 className="mb-2 text-lg font-bold">Filters</h2>
+      <p className="mb-5 text-xs leading-5 text-muted">
+        Narrow clearance lots by warehouse hub or brand.
+      </p>
 
-          {(searchQuery || brand || market || warehouse) && (
-            <div className="flex flex-wrap gap-2 mb-6">
-              {searchQuery && (
-                <span className="text-xs bg-surface border border-border px-2 py-1 rounded-md flex items-center gap-1">
-                  Search: {searchQuery}
-                  <Link href={clearSearchHref} className="text-muted hover:text-foreground ml-1">×</Link>
-                </span>
-              )}
-              {brand && (
-                <span className="text-xs bg-surface border border-border px-2 py-1 rounded-md flex items-center gap-1">
-                  Brand: {brand}
-                  <Link href={clearBrandHref} className="text-muted hover:text-foreground ml-1">×</Link>
-                </span>
-              )}
-              {market && (
-                <span className="text-xs bg-surface border border-border px-2 py-1 rounded-md flex items-center gap-1">
-                  Market: {market}
-                  <Link href={clearMarketHref} className="text-muted hover:text-foreground ml-1">×</Link>
-                </span>
-              )}
-              {warehouse && (
-                <span className="text-xs bg-surface border border-border px-2 py-1 rounded-md flex items-center gap-1">
-                  Warehouse: {warehouse}
-                  <Link href={clearWarehouseHref} className="text-muted hover:text-foreground ml-1">×</Link>
-                </span>
-              )}
-              <Link href={clearFiltersHref} className="text-xs text-teal-DEFAULT hover:underline py-1">Clear all</Link>
-            </div>
+      {(searchQuery || brand || warehouse) && (
+        <div className="mb-5 flex flex-wrap gap-2">
+          {searchQuery && (
+            <span className="flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-xs">
+              Search: {searchQuery}
+              <Link href={clearSearchHref} className="ml-1 text-muted hover:text-foreground">×</Link>
+            </span>
           )}
-
-          <div className="space-y-6">
-            <FacetList
-              title="Brands"
-              items={availableBrands}
-              activeSlug={brandSlug}
-              buildHref={(slug) => buildInventoryHref({ q: searchQuery, brand: slug, market: marketSlug, warehouse: warehouseSlug, sort })}
-              emptyLabel="No brands available yet."
-            />
-
-            <FacetList
-              title="Markets"
-              items={availableMarkets}
-              activeSlug={marketSlug}
-              buildHref={(slug) => buildInventoryHref({ q: searchQuery, brand: brandSlug, market: slug, warehouse: warehouseSlug, sort })}
-              emptyLabel="No markets available yet."
-            />
-
-            <FacetList
-              title="Warehouses"
-              items={availableWarehouses}
-              activeSlug={warehouseSlug}
-              buildHref={(slug) => buildInventoryHref({ q: searchQuery, brand: brandSlug, market: marketSlug, warehouse: slug, sort })}
-              emptyLabel="No warehouse locations available yet."
-            />
-          </div>
+          {warehouse && (
+            <span className="flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-xs">
+              Warehouse: {warehouse}
+              <Link href={clearWarehouseHref} className="ml-1 text-muted hover:text-foreground">×</Link>
+            </span>
+          )}
+          {brand && (
+            <span className="flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-xs">
+              Brand: {brand}
+              <Link href={clearBrandHref} className="ml-1 text-muted hover:text-foreground">×</Link>
+            </span>
+          )}
+          <Link href={clearFiltersHref} className="py-1 text-xs font-semibold text-teal-DEFAULT hover:underline">
+            Clear all
+          </Link>
         </div>
+      )}
+
+      <div className="space-y-6">
+        <FacetList
+          title="Warehouses"
+          items={availableWarehouses}
+          activeSlug={warehouseSlug}
+          buildHref={(slug) => buildInventoryHref({ q: searchQuery, brand: brandSlug, warehouse: slug, sort })}
+          emptyLabel="No warehouse locations available yet."
+        />
+
+        <FacetList
+          title="Brands"
+          items={availableBrands}
+          activeSlug={brandSlug}
+          buildHref={(slug) => buildInventoryHref({ q: searchQuery, brand: slug, warehouse: warehouseSlug, sort })}
+          emptyLabel="No brands available yet."
+        />
+
+        <div className="border-t border-border pt-5">
+          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">Price Bands</h3>
+          <ul className="space-y-2 text-sm">
+            <li>
+              <Link href="/price/under-3" className="font-semibold text-rose-300 hover:text-rose-200">
+                🔥 Under $3.00 Clearance
+              </Link>
+            </li>
+            <li>
+              <Link href="/price/3-to-5" className="text-foreground/85 hover:text-teal-DEFAULT">
+                $3.00 – $5.00
+              </Link>
+            </li>
+            <li>
+              <Link href="/price/5-to-8" className="text-foreground/85 hover:text-teal-DEFAULT">
+                $5.00 – $8.00
+              </Link>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
   )
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-[1160px] flex-col gap-6 px-4 py-10 sm:px-6 lg:flex-row lg:gap-8 lg:px-8">
+    <main className="mx-auto flex min-h-screen w-full max-w-[1200px] flex-col gap-6 px-4 py-9 sm:px-6 lg:flex-row lg:gap-8 lg:px-8">
       <aside className="hidden w-52 shrink-0 lg:block">{filterContent}</aside>
 
       <div className="min-w-0 flex-1">
-        <div className="mb-8 border-b border-border pb-6">
-          <h1 className="text-3xl font-semibold tracking-tight">Wholesale Disposable Vapes in Bulk</h1>
-          <p className="text-muted mt-3 max-w-3xl">
-            Wholesale lots by brand, market and warehouse. Review available stock or ask about restock and alternatives.
-          </p>
+        <div className="mb-6 border-b border-border pb-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Wholesale Disposable Vapes in Bulk</h1>
+              <p className="mt-2 max-w-3xl text-sm text-muted">
+                Live clearance and closeout lots by warehouse, brand, and price mode. Switch between Cards and B2B Stock Sheet anytime.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted">Sort:</span>
+              <Link
+                href={newestHref}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+                  !sort || sort === 'newest'
+                    ? 'border-teal-DEFAULT bg-surface text-teal-DEFAULT'
+                    : 'border-border text-muted hover:text-foreground'
+                }`}
+              >
+                Newest
+              </Link>
+              <Link
+                href={priceAscHref}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+                  sort === 'price_asc'
+                    ? 'border-teal-DEFAULT bg-surface text-teal-DEFAULT'
+                    : 'border-border text-muted hover:text-foreground'
+                }`}
+              >
+                Price: Low to High
+              </Link>
+            </div>
+          </div>
         </div>
 
         <details className="mb-5 rounded-xl border border-border bg-surface lg:hidden">
-          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Filters</summary>
+          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Filters (Warehouse / Brand / Price)</summary>
           <div className="border-t border-border p-4">{filterContent}</div>
         </details>
 
-        <div className="mb-8 rounded-2xl border border-border bg-surface p-4 sm:p-5">
-          <form action="/inventory" method="get" className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        {/* Search Bar */}
+        <div className="mb-6 rounded-2xl border border-border bg-surface p-4">
+          <form action="/inventory" method="get" className="flex flex-col gap-3 sm:flex-row sm:items-center">
             {brandSlug ? <input type="hidden" name="brand" value={brandSlug} /> : null}
-            {marketSlug ? <input type="hidden" name="market" value={marketSlug} /> : null}
             {warehouseSlug ? <input type="hidden" name="warehouse" value={warehouseSlug} /> : null}
             {sort && sort !== 'newest' ? <input type="hidden" name="sort" value={sort} /> : null}
             <div className="flex-1">
-              <label htmlFor="inventory-search" className="mb-2 block text-sm font-medium text-foreground">
+              <label htmlFor="inventory-search" className="sr-only">
                 Search wholesale stock
               </label>
               <input
                 id="inventory-search"
                 name="q"
                 defaultValue={searchQuery}
-                placeholder="Search by brand, model, flavor, market, or warehouse"
-                className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted focus:border-teal-DEFAULT"
+                placeholder="Search by brand, model, flavor, or warehouse (e.g. Lost Angel, USA, Mint)..."
+                className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted focus:border-teal-DEFAULT"
               />
             </div>
-            <div className="flex gap-3 lg:self-end">
+            <div className="flex gap-2.5">
               <button
                 type="submit"
-                className="rounded-xl bg-teal-DEFAULT px-5 py-3 text-sm font-semibold text-background hover:bg-teal-hover transition-colors"
+                className="rounded-xl bg-teal-DEFAULT px-5 py-2.5 text-sm font-bold text-background transition-colors hover:bg-teal-hover"
               >
                 Search
               </button>
-              {(searchQuery || brand || market || warehouse || sort) && (
+              {(searchQuery || brand || warehouse || sort) && (
                 <Link
                   href={clearFiltersHref}
-                  className="rounded-xl border border-border px-5 py-3 text-sm font-medium text-foreground hover:bg-background transition-colors"
+                  className="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-background"
                 >
                   Reset
                 </Link>
               )}
             </div>
           </form>
-
-          {searchQuery ? (
-            <p className="mt-3 text-sm text-muted">
-              Showing results for <span className="font-medium text-foreground">&quot;{searchQuery}&quot;</span>.
-            </p>
-          ) : (
-            <p className="mt-3 text-sm text-muted">
-              Search by brand, model, flavor, market or warehouse.
-            </p>
-          )}
         </div>
 
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8 border-b border-border pb-4">
-          <div>
-            <p className="text-lg font-semibold">{availableCount} available{onRequestCount > 0 && ` · ${onRequestCount} on request`} · {soldCount} sold out</p>
-            <p className="text-sm text-muted mt-1">
-              {totalItems} listings
+        {/* Live Clearance Stock Board */}
+        <LiveStockBoard
+          items={filteredItems}
+          telegramHref={telegramHref}
+          whatsappHref={whatsappHref}
+          showQuickFilters={!hasUrlFilters}
+          defaultTab={defaultTab}
+        />
+
+        <section className="mt-14 border-t border-border pt-10">
+          <div className="mb-6">
+            <h2 className="text-xl font-bold">Wholesale Clearance FAQ</h2>
+            <p className="mt-1.5 max-w-3xl text-sm text-muted">
+              Key questions from B2B buyers reviewing bulk disposable vape clearance lots before locking stock.
             </p>
           </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm text-muted">Sort by:</span>
-            <div className="flex gap-2">
-              <Link href={newestHref} className={`text-sm px-3 py-1 rounded-md border ${!sort || sort === 'newest' ? 'bg-surface border-teal-DEFAULT text-teal-DEFAULT' : 'border-border hover:bg-surface'}`}>Newest</Link>
-              <Link href={priceAscHref} className={`text-sm px-3 py-1 rounded-md border ${sort === 'price_asc' ? 'bg-surface border-teal-DEFAULT text-teal-DEFAULT' : 'border-border hover:bg-surface'}`}>Price: Low to High</Link>
-            </div>
-          </div>
-        </div>
-
-        {availableCount === 0 && onRequestCount === 0 && (
-          <div className="mb-8 rounded-xl border border-teal-DEFAULT/25 bg-surface p-6">
-            <h2 className="text-lg font-semibold">Request stock</h2>
-            <p className="mt-2 text-sm text-muted">Send your model, quantity and warehouse requirements.</p>
-            <a href={getTrackedContactHref({channel:'telegram', sourcePageType:'inventory', sourcePageSlug:'index', message:`Hi VapeStockHub, I'm sourcing wholesale vape stock${brand ? ` from ${brand}` : ''}${market ? ` for ${market}` : ''}${searchQuery ? ` matching ${searchQuery}` : ''}. Please confirm available options, quantity, MOQ and pricing.`})} className="mt-4 inline-flex rounded-lg bg-teal-DEFAULT px-5 py-3 text-sm font-semibold text-background hover:bg-teal-hover">Request via Telegram</a>
-          </div>
-        )}
-        {items.length > 0 ? (
-          <>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {items.map((item) => (
-                <InventoryCard key={item.id} item={item} />
-              ))}
-            </div>
-
-            {totalPages > 1 && (
-              <div className="flex justify-center items-center gap-2 mt-12 pt-8 border-t border-border">
-                {currentPage > 1 && (
-                  <Link
-                    href={buildInventoryHref({ q: searchQuery, brand: brandSlug, market: marketSlug, warehouse: warehouseSlug, sort, page: currentPage - 1 })}
-                    className="px-4 py-2 border border-border rounded-lg hover:bg-surface transition-colors"
-                  >
-                    Previous
-                  </Link>
-                )}
-                <span className="text-sm text-muted px-4">
-                  Page {currentPage} of {totalPages}
-                </span>
-                {currentPage < totalPages && (
-                  <Link
-                    href={buildInventoryHref({ q: searchQuery, brand: brandSlug, market: marketSlug, warehouse: warehouseSlug, sort, page: currentPage + 1 })}
-                    className="px-4 py-2 border border-border rounded-lg hover:bg-surface transition-colors"
-                  >
-                    Next
-                  </Link>
-                )}
-              </div>
-            )}
-          </>
-        ) : (
-          <div className="text-center py-20 bg-surface rounded-xl border border-border">
-            <h3 className="text-lg font-bold mb-2">No inventory found</h3>
-            <p className="text-muted mb-6">
-              {searchQuery
-                ? `No wholesale vape inventory matches "${searchQuery}" with your current filters. Try another keyword or browse all listings.`
-                : 'No wholesale vape inventory matches your current filters. Clear filters to browse all listings.'}
-            </p>
-            <div className="flex flex-wrap justify-center gap-3">
-              {searchQuery ? (
-                <Link href={clearSearchHref} className="px-6 py-2 border border-border rounded-lg font-medium hover:bg-background transition-colors">
-                  Clear Search
-                </Link>
-              ) : null}
-              <Link href={clearFiltersHref} className="px-6 py-2 bg-teal-DEFAULT text-background rounded-lg font-medium hover:bg-teal-hover transition-colors">
-                View All Inventory
-              </Link>
-            </div>
-          </div>
-        )}
-
-        <section className="mt-16 border-t border-border pt-12">
-          <div className="mb-8">
-            <h2 className="text-2xl font-bold">Wholesale Inventory FAQ</h2>
-            <p className="text-muted mt-2 max-w-3xl">
-              Key questions from buyers reviewing wholesale disposable vape stock before sending a direct inquiry.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="rounded-xl border border-border bg-surface p-6">
-              <h3 className="text-lg font-bold mb-2">What is the MOQ for wholesale disposable vapes?</h3>
-              <p className="text-sm text-muted">
-                MOQ varies by listing. Review each inventory page for the current minimum order requirement before sending your inquiry.
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="rounded-xl border border-border bg-surface p-5">
+              <h3 className="mb-1.5 text-base font-bold">What is the MOQ for wholesale clearance lots?</h3>
+              <p className="text-xs leading-6 text-muted">
+                MOQ varies by lot. Some closeout deals allow partial orders starting at 300–500 pcs, while deeply discounted direct lots favor larger takeovers.
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-surface p-6">
-              <h3 className="text-lg font-bold mb-2">Can I buy vapes in bulk across multiple brands?</h3>
-              <p className="text-sm text-muted">
-                Availability depends on current active listings. Use filters to review matching stock, then confirm mixed-order options during direct inquiry.
+            <div className="rounded-xl border border-border bg-surface p-5">
+              <h3 className="mb-1.5 text-base font-bold">Can I find cheap disposable vapes under $3 here?</h3>
+              <p className="text-xs leading-6 text-muted">
+                Yes. Use the <Link href="/price/under-3" className="text-teal-DEFAULT hover:text-teal-hover">Under $3 clearance price band</Link> or quick filter pill to screen low-cost wholesale lots immediately.
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-surface p-6">
-              <h3 className="text-lg font-bold mb-2">Can I find cheap disposable vapes here?</h3>
-              <p className="text-sm text-muted">
-                Yes. Use the <Link href="/price/under-3" className="text-teal-DEFAULT hover:text-teal-hover">budget clearance price band</Link> to review low-cost wholesale offers, then confirm live price and availability by inquiry.
-              </p>
-            </div>
-            <div className="rounded-xl border border-border bg-surface p-6">
-              <h3 className="text-lg font-bold mb-2">Do listings include warehouse location or local stock?</h3>
-              <p className="text-sm text-muted">
-                Listings show warehouse location when available. Use the warehouse filter to narrow active stock, then confirm local or overseas availability during direct contact.
-              </p>
-            </div>
-            <div className="rounded-xl border border-border bg-surface p-6">
-              <h3 className="text-lg font-bold mb-2">How do I request live availability?</h3>
-              <p className="text-sm text-muted">
-                Open a listing and use Telegram or WhatsApp to confirm MOQ, live price, remaining quantity, warehouse location, and final terms.
+            <div className="rounded-xl border border-border bg-surface p-5">
+              <h3 className="mb-1.5 text-base font-bold">How do I lock fast-moving stock?</h3>
+              <p className="text-xs leading-6 text-muted">
+                Open any lot and click Telegram or WhatsApp with your target quantity and flavor split to confirm remaining units and dispatch terms.
               </p>
             </div>
           </div>
