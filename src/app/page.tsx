@@ -5,7 +5,8 @@ import { Flame, Search, Send, Zap } from 'lucide-react'
 import InventoryCard from '@/components/inventory/InventoryCard'
 import LiveStockBoard from '@/components/inventory/LiveStockBoard'
 import LiveStockTicker from '@/components/inventory/LiveStockTicker'
-import { isAvailableStock, isSoldOut, isStockOnRequest } from '@/lib/inventory-lifecycle'
+import { toSlug } from '@/lib/inventory'
+import { isAvailableStock, isSoldOut, isStockOnRequest, selectPriorityClearanceItems } from '@/lib/inventory-lifecycle'
 import { getPublicInventory } from '@/lib/public-inventory'
 import { getTrackedContactHref } from '@/lib/site'
 
@@ -19,24 +20,17 @@ export default async function Home() {
   const inventory = await getPublicInventory()
   const activeItems = inventory.filter(isAvailableStock)
   const onRequestItems = inventory.filter(isStockOnRequest)
+  const liveItems = [...activeItems, ...onRequestItems]
   const soldItems = inventory.filter(isSoldOut)
 
-  // Priority elongated row cards: featured or urgent clearance first, falling back to newest active lots (max 5, stacked vertically — no carousel)
-  const priorityPool = activeItems.filter((item) => item.is_featured || item.is_urgent_clearance)
-  const priorityItems = (priorityPool.length > 0 ? priorityPool : activeItems)
-    .sort((left, right) => {
-      const urgentDiff = Number(Boolean(right.is_urgent_clearance)) - Number(Boolean(left.is_urgent_clearance))
-      if (urgentDiff) return urgentDiff
-      const featuredDiff = Number(Boolean(right.is_featured)) - Number(Boolean(left.is_featured))
-      if (featuredDiff) return featuredDiff
-      return right.created_at.localeCompare(left.created_at)
-    })
-    .slice(0, 5)
+  // Priority elongated row cards: admin-pinned (featured or urgent clearance) across detailed + on_request live lots,
+  // falling back to newest detailed active lots, then on_request lots (max 5, stacked vertically — no carousel)
+  const priorityItems = selectPriorityClearanceItems(inventory, 5)
 
   const totalUnits = activeItems.reduce((sum, item) => sum + (item.quantity ?? 0), 0)
   const warehouseCount = new Set(
-    (activeItems.length > 0 ? activeItems : inventory)
-      .map((item) => item.warehouse_location?.trim())
+    (liveItems.length > 0 ? liveItems : inventory)
+      .map((item) => toSlug(item.warehouse_location ?? ''))
       .filter(Boolean)
   ).size
 

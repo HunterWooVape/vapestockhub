@@ -87,9 +87,17 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
           Sold out
         </span>
       ) : onRequest ? (
-        <span className="rounded-md border border-sky-400/35 bg-background/95 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase text-sky-300">
-          Availability on Request
-        </span>
+        <>
+          {item.is_urgent_clearance && (
+            <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/45 bg-rose-500/20 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase text-rose-200 backdrop-blur-sm">
+              <Zap className="size-3" aria-hidden="true" />
+              Urgent Clearance
+            </span>
+          )}
+          <span className="rounded-md border border-sky-400/35 bg-background/95 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase text-sky-300">
+            Availability on Request
+          </span>
+        </>
       ) : (
         <>
           {item.is_urgent_clearance && (

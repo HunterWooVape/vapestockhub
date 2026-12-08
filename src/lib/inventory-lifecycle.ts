@@ -44,6 +44,36 @@ export function sortInventoryByAvailability<T extends Pick<InventoryRecord, 'sta
   })
 }
 
+export function selectPriorityClearanceItems<
+  T extends Pick<InventoryRecord, 'status' | 'stock_mode' | 'is_featured' | 'is_urgent_clearance' | 'created_at'>,
+>(items: T[], limit = 5): T[] {
+  const activeDetailed = items.filter(isAvailableStock)
+  const activeOnRequest = items.filter(isStockOnRequest)
+  const liveItems = [...activeDetailed, ...activeOnRequest]
+
+  // Respect explicit admin pins (featured / urgent clearance) across both detailed and on_request live lots.
+  // When nothing is pinned, prefer detailed active lots first, then fall back to on_request live lots.
+  const pinnedPool = liveItems.filter((item) => Boolean(item.is_featured) || Boolean(item.is_urgent_clearance))
+  const pool =
+    pinnedPool.length > 0
+      ? pinnedPool
+      : activeDetailed.length > 0
+        ? activeDetailed
+        : activeOnRequest
+
+  return [...pool]
+    .sort((left, right) => {
+      const urgentDiff = Number(Boolean(right.is_urgent_clearance)) - Number(Boolean(left.is_urgent_clearance))
+      if (urgentDiff) return urgentDiff
+      const featuredDiff = Number(Boolean(right.is_featured)) - Number(Boolean(left.is_featured))
+      if (featuredDiff) return featuredDiff
+      const modeDiff = inventoryAvailabilityRank(left) - inventoryAvailabilityRank(right)
+      if (modeDiff) return modeDiff
+      return right.created_at.localeCompare(left.created_at)
+    })
+    .slice(0, limit)
+}
+
 export function buildInventoryInquiry(item: Pick<InventoryRecord, 'title' | 'status' | 'moq' | 'warehouse_location' | 'moq_public' | 'stock_mode' | 'brand' | 'model_name'>) {
   if (isSoldOut(item)) {
     return `Hi VapeStockHub, I'm looking for restock or alternatives to ${item.title}${item.warehouse_location ? ` in ${item.warehouse_location}` : ''}. Please confirm current options, quantity, MOQ and pricing.`

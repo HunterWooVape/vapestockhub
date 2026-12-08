@@ -75,8 +75,9 @@ export default function LiveStockBoard({
     tabRefs.current[nextTab]?.focus()
   }
 
-  // Build top warehouses & brands case-insensitively via buildInventoryFacets (dedupes Shenzhen,China vs shenzhen,china)
-  const facetSource = availableAll.length > 0 ? availableAll : items
+  // Build top warehouses & brands from live lots (detailed + on_request) first, falling back to all items only when no live lots exist
+  const liveAll = useMemo(() => [...availableAll, ...onRequestAll], [availableAll, onRequestAll])
+  const facetSource = liveAll.length > 0 ? liveAll : items
   const topWarehouses = useMemo(
     () => buildInventoryFacets(facetSource.map((item) => item.warehouse_location)).slice(0, 4),
     [facetSource]
@@ -102,8 +103,12 @@ export default function LiveStockBoard({
 
   const handleQuickFilter = (next: QuickFilter) => {
     setQuickFilter(next)
-    if (tab === 'sold' && next !== 'all' && availableAll.length > 0) {
-      setTab('available')
+    if (tab === 'sold' && next !== 'all') {
+      if (availableAll.length > 0) {
+        setTab('available')
+      } else if (onRequestAll.length > 0) {
+        setTab('on_request')
+      }
     }
   }
 

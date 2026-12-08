@@ -2,7 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import type { PublicInventoryRecord } from '../src/lib/inventory'
-import { buildInventoryInquiry, hasPublicPrice, needsAvailabilityConfirmation, sortInventoryByAvailability } from '../src/lib/inventory-lifecycle'
+import {
+  buildInventoryInquiry,
+  hasPublicPrice,
+  needsAvailabilityConfirmation,
+  selectPriorityClearanceItems,
+  sortInventoryByAvailability,
+} from '../src/lib/inventory-lifecycle'
 import { getPriceTierItems } from '../src/lib/inventory-price'
 import { buildInventoryJsonLd, buildInventoryMetadataDescription } from '../src/lib/inventory-seo'
 import { publicInventoryPreview } from '../src/lib/inventory-public-fields'
@@ -85,4 +91,57 @@ test('old or missing confirmation prompts recheck without changing the stock sta
   assert.equal(needsAvailabilityConfirmation({...stock,last_verified_at:null},now),true)
   assert.equal(needsAvailabilityConfirmation({...stock,status:'sold'},now),false)
   assert.equal(stock.status,'active')
+})
+
+test('priority clearance respects pinned on_request and detailed lots, ranks detailed ahead on tie, and excludes sold', () => {
+  const soldPinned = { ...stock, id: 'sold-pinned', status: 'sold' as const, is_featured: true, is_urgent_clearance: true }
+  const onReqPinned = {
+    ...stock,
+    id: 'onreq-pinned',
+    stock_mode: 'on_request' as const,
+    is_featured: true,
+    is_urgent_clearance: true,
+    created_at: '2026-12-09T00:00:00Z',
+  }
+  const detailedPinned = {
+    ...stock,
+    id: 'detailed-pinned',
+    stock_mode: 'detailed' as const,
+    is_featured: true,
+    is_urgent_clearance: true,
+    created_at: '2026-12-08T00:00:00Z',
+  }
+  const detailedFeaturedOnly = {
+    ...stock,
+    id: 'detailed-featured',
+    stock_mode: 'detailed' as const,
+    is_featured: true,
+    is_urgent_clearance: false,
+    created_at: '2026-12-10T00:00:00Z',
+  }
+  const unpinnedOnReq = {
+    ...stock,
+    id: 'onreq-unpinned',
+    stock_mode: 'on_request' as const,
+    is_featured: false,
+    is_urgent_clearance: false,
+    created_at: '2026-12-11T00:00:00Z',
+  }
+
+  assert.deepEqual(
+    selectPriorityClearanceItems([soldPinned, onReqPinned, detailedPinned, detailedFeaturedOnly, unpinnedOnReq]).map((i) => i.id),
+    ['detailed-pinned', 'onreq-pinned', 'detailed-featured']
+  )
+
+  // Only on_request pinned + sold items -> on_request surfaces in Priority Clearance Lots
+  assert.deepEqual(
+    selectPriorityClearanceItems([soldPinned, onReqPinned]).map((i) => i.id),
+    ['onreq-pinned']
+  )
+
+  // Unpinned fallback: detailed active first; if none exist, fall back to live on_request
+  assert.deepEqual(
+    selectPriorityClearanceItems([soldPinned, unpinnedOnReq]).map((i) => i.id),
+    ['onreq-unpinned']
+  )
 })

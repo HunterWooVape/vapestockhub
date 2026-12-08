@@ -124,3 +124,16 @@
 - 生产数据库保持私有定期备份（绝不上传公开仓库）；
 - 公开读路径只走 `public_inventory` 脱敏视图；
 - 坚持 **“人审发布、Agent 干脏活”**，任何自动化脚本禁止跳过人工确认直接发布 `active`。
+
+---
+
+## 4. 下一阶段专项改造待办（已立项排队）
+
+1. **后台管理系统（`/admin`）全面重构优化**（2026-12-09 实测立项）：
+   - 精简重构列表页与编辑页：弱化/收起已废弃的 `Market` 及历史冗余字段，突出 `Draft / Live / On Request / Sold` 状态流转与一键标售罄；
+   - 衔接 Agent-First 工作流：编辑页强化 Dark Studio 主图预览、`on_request` ↔ `detailed` 快速升级、参考口味直观展示，以及发布后一键复制 TG/WA 群发话术；
+   - 顺手改善后台视觉层次、表单体验与运营效率（如常用筛选、快捷复制直链、询盘线索看板）。
+2. **核心路径 SEO 重塑（`/inventory` 改名专题）**：
+   - 在大批量新货铺开收录前统一评估更贴合 Vape B2B 搜索意图的路径（如 `/stock`、`/clearance` 或 `/wholesale`），配套旧 `/inventory/:path*` 全量 `301` 永久重定向与 canonical/sitemap 同步。
+3. **S2 独立评测媒体白名单扩充**：随后续补充持续录入 `vape-stock-intake` Skill 与 SOP。
+4. **Grok 二轮复验 3 条极细 P2 微瑕**：顺手收口非标准 loopback URL 兜底、售罄全 `on_request` 平替副标题、`$5–$8` 文案口径。
