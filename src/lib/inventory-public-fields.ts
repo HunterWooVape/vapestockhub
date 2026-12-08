@@ -14,7 +14,7 @@ export function publicInventoryPreview(item: InventoryRecord): InventoryRecord {
     price: publicPrice ? item.price : null, quantity: hasStockDetails ? item.quantity : null, stock_mode: item.stock_mode,
     moq: publicMoq(item), moq_public: item.moq_public,
     description: hasStockDetails && item.entry_version !== 1 ? item.description : null,
-    flavor: hasStockDetails ? item.flavor : null, nicotine: item.nicotine, puff: item.puff, e_liquid: item.e_liquid,
+    flavor: item.flavor, nicotine: item.nicotine, puff: item.puff, e_liquid: item.e_liquid,
     model_name: item.model_name, product_highlight: item.product_highlight,
     stock_rows: hasStockDetails ? item.stock_rows : null, stock_notes: item.stock_notes,
     product_parameters: item.product_parameters, entry_version: item.entry_version,

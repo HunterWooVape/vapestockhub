@@ -73,19 +73,21 @@ test('controlled inquiry-only lot never leaks hidden price or hidden MOQ into br
   assert.match(broadcasts.telegram, /Direct Lot · Price on Inquiry/)
 })
 
-test('on_request intake permits null quantity and enforces model_name before publish', () => {
+test('on_request intake permits null quantity, preserves reference flavors, and enforces model_name before publish', () => {
   const result = buildIntakeDraftPayload({
     title: 'Rifbar Mixpro 40K Disposable Vape',
     brand: 'Rifbar',
     model_name: 'Mixpro 40K',
     product_type: 'Disposable Vape',
     stock_mode: 'on_request',
+    flavor: 'Blue Razz Ice, Miami Mint',
     warehouse_location: 'USA',
     image_url: '/images/inventory-media/33333333-3333-4333-8333-333333333333.jpg',
   })
 
   assert.equal(result.payload.stock_mode, 'on_request')
   assert.equal(result.payload.quantity, null)
+  assert.equal(result.payload.flavor, 'Blue Razz Ice, Miami Mint')
   assert.equal(result.payload.status, 'draft')
   assert.equal(result.publishIssues.length, 0)
 

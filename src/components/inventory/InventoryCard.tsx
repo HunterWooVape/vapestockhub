@@ -76,7 +76,7 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
   const hasRealImage = hasRealInventoryImage(item.images)
   const imageAlt = buildInventoryImageAlt({ title: item.title, brand: item.brand, productType: item.product_type, hasRealImage })
   const specLine = buildSpecLine(item)
-  const flavorPreview = !onRequest ? buildFlavorPreview(item.flavor) : ''
+  const flavorPreview = buildFlavorPreview(item.flavor)
   const freshness = getFreshnessBadge(item, soldOut, onRequest)
   const stockLabel = soldOut ? 'Sold out' : `${(item.quantity ?? 0).toLocaleString('en-US')} pcs`
 
@@ -174,7 +174,7 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
 
             {flavorPreview && (
               <p className="line-clamp-1 text-xs text-muted">
-                Flavors: {flavorPreview}
+                {onRequest ? 'Reference flavors: ' : 'Flavors: '}{flavorPreview}
               </p>
             )}
           </div>
@@ -271,7 +271,9 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
           </h3>
 
           {flavorPreview && (
-            <p className="line-clamp-1 text-xs text-muted">Flavors: {flavorPreview}</p>
+            <p className="line-clamp-1 text-xs text-muted">
+              {onRequest ? 'Ref. flavors: ' : 'Flavors: '}{flavorPreview}
+            </p>
           )}
 
           <div className="mt-auto flex items-end justify-between gap-3 border-t border-border pt-3.5">

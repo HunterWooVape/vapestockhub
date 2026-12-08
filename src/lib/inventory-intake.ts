@@ -233,11 +233,9 @@ export function buildIntakeDraftPayload(input: IntakeDraftInput): IntakeBuildRes
     throw new Error('主图请使用 HTTPS 链接或站内 /images/ 路径。')
   }
 
-  const flavor = stock_mode === 'on_request'
-    ? null
-    : stock_rows.length > 0
-      ? [...new Set(stock_rows.map((row) => row.flavor))].join(', ')
-      : cleanText(input.flavor, 10000, '口味') || null
+  const flavor = stock_rows.length > 0
+    ? [...new Set(stock_rows.map((row) => row.flavor))].join(', ')
+    : cleanText(input.flavor, 10000, '口味') || null
 
   const payload: IntakeDraftDbPayload = {
     title,

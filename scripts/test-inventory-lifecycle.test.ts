@@ -44,11 +44,11 @@ test('hidden and inquiry-only prices are excluded from price bands and omit stru
   assert.equal(publicOffer.availability,'https://schema.org/InStock')
 })
 
-test('stock on request hides availability claims and ranks between available and sold lots', () => {
+test('stock on request hides quantity/price/MOQ, keeps reference flavors, and ranks between available and sold lots', () => {
   const request = {...stock, id:'request', stock_mode:'on_request' as const, model_name:'60K'}
   const preview = publicInventoryPreview(request)
   assert.equal(preview.quantity,null)
-  assert.equal(preview.flavor,null)
+  assert.equal(preview.flavor,'Mint')
   assert.equal(preview.price,null)
   assert.equal(preview.moq,null)
   assert.equal(buildInventoryJsonLd(request).offers,undefined)

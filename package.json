@@ -9,6 +9,7 @@
     "lint": "eslint",
     "smoke-test": "node scripts/smoke-test.js",
     "intake-draft": "tsx scripts/intake-draft.ts",
+    "normalize-packshot": "tsx scripts/normalize-packshot.ts",
     "plan-alternative-blog": "tsx scripts/plan-alternative-blog.ts",
     "postinstall": "node scripts/prepare-ocr.mjs"
   },
