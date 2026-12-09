@@ -8,32 +8,32 @@ description: Agent-First workflow for VapeStockHub to digest raw supplier invent
 ## Core Safety, Evidence & Visual Rules (Non-Negotiable)
 
 1. **Human-in-the-loop Publish Gate**: NEVER publish directly to `active`. All writes via `scripts/intake-draft.ts` are strictly locked to `status: "draft"`. The user reviews in `/admin/edit/[id]` and clicks **Publish** manually.
-2. **Strict Confidentiality Isolation**: Supplier names, cost prices, contact details, private invoices, raw screenshots, and raw OCR text MUST NEVER enter any public field (`title`, `stock_notes`, `pricing_note`, `product_parameters`, `slug`, or channel copy).
-3. **S1–S4 Evidence & Source Credibility Rules (Official-First, Multi-Source Verified)**:
-   - **S1 (Direct Authority)**: Brand official website product page / spec sheet, or user-provided live stock manifest. Primary authority for hardware specs (`puff`, `nicotine`, `mAh`, `coil`, `dimensions`), official flavor lineup, and clean raw packshot source.
-   - **S2 (Independent Specialist Media)**: `vaping360.com`, `ecigclick.co.uk`, `vapingpost.com` (named hands-on reviews only; isolate US 5% vs UK/EU TPD 2mL editions). May fill S1-omitted specs (e.g., `e_liquid`) when consistent.
-   - **S3 (Compliant Major Retailers)**: `elementvape.com`, `mipod.com`, `vapesourcing.com`. May supplement standard model reference flavors or fill an S1-omitted spec ONLY when **≥ 2 independent S2/S3 sources agree**. NEVER copy retailer descriptions or watermarked images.
+2. **Strict Confidentiality & ERP Sanitization**: Supplier names, salesperson headers (e.g., `求和项:陈`), internal ERP/SKU codes (`M42BDid`, `RTI`), cost prices, contacts, raw screenshots, and raw Chinese ERP text MUST NEVER enter any public field (`title`, `stock_rows`, `stock_notes`, `pricing_note`, `product_parameters`, `slug`, or channel copy).
+3. **S1–S4 Evidence & Regional / Collaborative Edition Rules**:
+   - **S1 (Direct Authority)**: Brand official website (or regional/collaborative official brand site for EU/TPD lines, e.g. `sogood-eliquid.fr` for So Good × WAKA), plus user-provided live manifests. Isolate regional specs strictly (never overwrite EU TPD `18mg/ml` / `2+10ml` specs with US `5%` specs).
+   - **S2 (Independent Specialist Media)**: `vaping360.com`, `ecigclick.co.uk`, `vapingpost.com` (named hands-on reviews only; isolate US 5% vs UK/EU TPD editions). May fill S1-omitted specs (e.g., `e_liquid`) when consistent.
+   - **S3 (Compliant Major Retailers / Official Regional Distributors)**: `elementvape.com`, `mipod.com`, `vapesourcing.com` (and verified regional distributors for EU/TPD SKUs). May supplement standard model reference flavors or fill an S1-omitted spec ONLY when **>= 2 independent S2/S3 sources agree**. NEVER copy retailer descriptions or watermarked images.
    - **S4 (Rejected)**: SEO content farms, AI summaries, guest-post farms (`myvapereview.com`), lookalike fake brand domains, or unverified chat rumors. NEVER cite or enter into fields.
-   - **Missing Fields**: If a field still lacks S1 or ≥ 2 independent S2/S3 verification after 2 targeted lookups, leave it `null` / empty — NEVER fabricate numbers, MOQs, or verification dates.
-4. **Flavor Policy (Practical B2B Flexibility + Honesty)**:
-   - **`on_request` (L1 Quick Sourcing)**: Standard model **reference flavors** verified from S1 / S2 / S3 ARE encouraged (stored in `flavor`), because live flavor sheets change constantly and reference flavors help both B2B buyers and SEO. Storefront clearly labels them **`Reference flavor lineup — confirm live flavors on inquiry`**.
-   - **`detailed` (L2 Verified Clearance)**: `stock_rows` holds the verified manifest rows (merge ONLY exact `(configuration, nicotine, flavor)` duplicates; flag any discrepancy vs supplier total). The storefront automatically displays a live-movement disclaimer reminding buyers to reconfirm remaining flavors on inquiry.
+   - **Network Tip**: Test `curl` direct first for EU/brand domains; fall back to `http_proxy=http://127.0.0.1:9567` for CF/geo-restricted US domains. Check pagination (`/products/2.html`) and `/downloads/` posters on S1 sites so Kit vs Pod flavor sets aren't missed.
+   - **Missing Fields**: If a field still lacks S1 or >= 2 independent S2/S3 verification after 2 targeted lookups, leave it `null` / empty — NEVER fabricate numbers, MOQs, or verification dates.
+4. **Flavor & Multi-Config Manifest Policy**:
+   - **`on_request` (L1 Quick Sourcing)**: Standard model **reference flavors** verified from S1 / S2 / S3 ARE encouraged (stored in `flavor`), because live flavor sheets change constantly and help B2B buyers & SEO. For modular systems (Kit + Replacement Pod), state compatibility clearly and ask whether to index full series or Kit only.
+   - **`detailed` (L2 Verified Clearance)**: `stock_rows` holds verified non-zero manifest rows ONLY (exclude `0`-qty lines). Standardize Chinese ERP flavor labels into clean English (or English + regional name, e.g. French) when merging CN/FR/EN duplicate aliases; check sub-column sums (`Kit` + `Pod`) against `supplier_declared_total`. If a manifest has both Kit & Refill Pod configs, ask at Confirmation Gate whether to group into **1 multi-config lot** or split into **2 separate listings**.
 5. **Dark Clearance Studio Packshot Standard (Mandatory)**:
    - Always normalize raw packshots via `npm run normalize-packshot -- --input <raw> --slug <slug>` (see `docs/PRODUCT_IMAGE_STANDARD.md`).
-   - Output is `1200 × 1200` WebP (`<= 120 KB`), composited onto VapeStockHub's **Dark Clearance Studio** backdrop (NO raw white-box images on the dark UI), with the transparent cutout master archived in `.local/inventory-reference/masters/<slug>.png`.
-   - Visually inspect the rendered WebP before committing to confirm clean silhouette edges and zero watermarks.
+   - Prefer S1 native transparent PNGs; if S1 source is a catalog JPG with promotional top banners or margin text/drop-shadow, crop tightly around device/box before running `normalize-packshot`, and visually inspect `.local/inventory-reference/main-images/<slug>.webp` (`1200 × 1200`, `<= 120 KB`) to confirm clean edges, zero halo, and intact enclosed box text.
 6. **No Market Emphasis & Smart Tagging**:
    - Deprecate `market` / `featured_markets`; prioritize `warehouse_location`.
-   - **`is_urgent_clearance`**: Use for aggressive clearance hooks (e.g., `<$3`) or time-critical closeouts (ranks #1 in Homepage Priority Clearance + red Ticker highlight).
-   - **`is_featured`**: Use for high-control / flagship lots to pin into Homepage Priority Clearance.
-   - **`on_request` default**: Both flags `false` unless the user explicitly asks to feature it.
+   - **`is_urgent_clearance`**: Aggressive clearance hooks (`<$3` or time-critical closeouts); ranks #1 in Homepage Priority Clearance + red Ticker highlight.
+   - **`is_featured`**: Flagship/high-control lots pinned into Homepage Priority Clearance (works for both `detailed` and `on_request`).
+   - **Default flags**: Both `false` by default; always ask at the Confirmation Gate.
 
 ---
 
 ## Listing Depth Tiers (L1–L3)
 
 - **L1 — Quick Sourcing (`stock_mode: "on_request"`)**: Brand + model only -> S1/S2/S3 hardware specs + Dark Studio main image + verified **reference flavor lineup** -> fast SEO & inquiry capture (`quantity: null`, `price: null`, `moq: null`).
-- **L2 — Verified Clearance Lot (`stock_mode: "detailed"`)**: Full manifest -> `stock_rows`, `quantity`, `warehouse_location`, public clearance price OR direct-controlled inquiry price (`contact_visibility: "contact_required"`), optional public MOQ -> full Homepage Priority / Ticker / TG & WA drop readiness.
+- **L2 — Verified Clearance Lot (`stock_mode: "detailed"`)**: Full manifest -> `stock_rows`, `quantity`, `warehouse_location`, `production_date_text` (when supplied), public clearance price OR `inquiry_only` (`contact_visibility: "contact_required"`), optional public MOQ -> full Homepage Priority / Ticker / TG & WA drop readiness.
 - **L3 — SEO Guides & Hubs**: `/blog/[slug]`, `/price/under-3`, `/brand/[slug]`, dynamically embedding live L1/L2 stock.
 
 ---
@@ -41,9 +41,9 @@ description: Agent-First workflow for VapeStockHub to digest raw supplier invent
 ## Workflow Paths
 
 ### Path A: Standard Clearance Lot (`stock_mode: "detailed"`)
-1. **Digest & Parse**: Inspect screenshots/Excel/CSV/text; extract `stock_rows`, totals, warehouse, and sanitized trade notes.
-2. **Verify Specs & Render Dark Studio Packshot**: Fill missing hardware specs via S1–S3 rules; download clean S1 packshot and run `npm run normalize-packshot -- --input <raw> --slug <slug>`; visually verify `.local/inventory-reference/main-images/<slug>.webp`.
-3. **One-Page Human Confirmation Gate (STOP & ASK)**: Show title, brand/model/type, warehouse, row/total check (highlight discrepancies), verified specs + evidence tier (S1/S2/S3), packshot link, and ask user to confirm price/visibility/MOQ/flags.
+1. **Digest & Parse**: Inspect screenshots/Excel/CSV/text; strip `0`-qty rows, supplier names, and ERP codes; standardize bilingual aliases; reconcile `Kit` / `Pod` subtotals and `supplier_declared_total`.
+2. **Verify Specs & Render Dark Studio Packshot**: Fill missing hardware specs via S1–S3 rules; download clean S1 packshot (crop promo banners if needed) and run `npm run normalize-packshot -- --input <raw> --slug <slug>`; visually verify `.local/inventory-reference/main-images/<slug>.webp`.
+3. **One-Page Human Confirmation Gate (STOP & ASK)**: Show title, brand/model/type, reconciled row/total check, verified specs + evidence tier (S1/S2/S3), packshot link, and ask user to confirm warehouse, single-grouped vs split listing (when Kit+Pod coexist), price/visibility/MOQ, and flags.
 4. **Dry-Run -> Commit Draft -> Deliver**:
    ```bash
    npx tsx scripts/intake-draft.ts --input .local/intake/work/<slug>.json --image .local/inventory-reference/main-images/<slug>.webp --dry-run
