@@ -2,7 +2,13 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowUpRight, Lock, MapPin, Zap } from 'lucide-react'
 
-import { buildInventoryImageAlt, getInventoryImageSrc, hasRealInventoryImage, type InventoryRecord } from '@/lib/inventory'
+import {
+  buildInventoryImageAlt,
+  getInventoryImageSrc,
+  hasRealInventoryImage,
+  isStudioPackshotImage,
+  type InventoryRecord,
+} from '@/lib/inventory'
 import { hasPublicPrice, isSoldOut, isStockOnRequest, needsAvailabilityConfirmation } from '@/lib/inventory-lifecycle'
 import { publicMoq } from '@/lib/inventory-public-fields'
 
@@ -73,7 +79,9 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
   const publicPrice = hasPublicPrice(item)
   const isDirectControlled = !soldOut && !onRequest && !publicPrice
   const moq = publicMoq(item)
+  const imageSrc = getInventoryImageSrc(item.images)
   const hasRealImage = hasRealInventoryImage(item.images)
+  const studioImage = hasRealImage && isStudioPackshotImage(imageSrc)
   const imageAlt = buildInventoryImageAlt({ title: item.title, brand: item.brand, productType: item.product_type, hasRealImage })
   const specLine = buildSpecLine(item)
   const flavorPreview = buildFlavorPreview(item.flavor)
@@ -140,14 +148,20 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
           className="grid h-full grid-cols-1 outline-none md:grid-cols-[220px_minmax(0,1fr)_225px]"
         >
           {/* Option A Large Product Image Panel */}
-          <div className="relative flex min-h-[190px] items-center justify-center overflow-hidden border-b border-border bg-[#080C11] p-4 md:min-h-[215px] md:border-b-0 md:border-r">
+          <div
+            className={`relative flex items-center justify-center overflow-hidden border-b border-border bg-[#0B111A] md:min-h-[220px] md:border-b-0 md:border-r ${
+              studioImage ? 'aspect-square md:aspect-auto' : 'min-h-[190px] p-4'
+            }`}
+          >
             <Image
               unoptimized
-              src={getInventoryImageSrc(item.images)}
+              src={imageSrc}
               alt={imageAlt}
               fill
               sizes="(max-width: 767px) 100vw, 220px"
-              className="object-contain p-3 transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+              className={`${
+                studioImage ? 'object-cover' : 'object-contain p-3'
+              } transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100`}
             />
             {freshness && (
               <span className="absolute right-2.5 top-2.5 rounded-md border border-white/10 bg-background/90 px-2 py-0.5 text-[10px] font-semibold text-foreground/85">
@@ -242,14 +256,16 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
       }`}
     >
       <Link href={`/inventory/${item.slug}`} className="flex h-full flex-col outline-none">
-        <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-border bg-[#080C11]">
+        <div className="relative aspect-square w-full overflow-hidden border-b border-border bg-[#0B111A]">
           <Image
             unoptimized
-            src={getInventoryImageSrc(item.images)}
+            src={imageSrc}
             alt={imageAlt}
             fill
             sizes="(max-width: 639px) 100vw, (max-width: 1279px) 50vw, 33vw"
-            className="object-contain p-3 transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            className={`${
+              studioImage ? 'object-cover' : 'object-contain p-3'
+            } transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100`}
           />
           <div className="absolute left-3 top-3 flex flex-wrap items-start gap-1.5">{badges}</div>
           {freshness && (

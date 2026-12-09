@@ -6,7 +6,13 @@ import Link from 'next/link'
 import { ArrowUpRight, Flame, LayoutGrid, Lock, MapPin, Table2 } from 'lucide-react'
 
 import InventoryCard from '@/components/inventory/InventoryCard'
-import { buildInventoryFacets, getInventoryImageSrc, toSlug, type PublicInventoryRecord } from '@/lib/inventory'
+import {
+  buildInventoryFacets,
+  getInventoryImageSrc,
+  isStudioPackshotImage,
+  toSlug,
+  type PublicInventoryRecord,
+} from '@/lib/inventory'
 import { hasPublicPrice, isAvailableStock, isSoldOut, isStockOnRequest } from '@/lib/inventory-lifecycle'
 import { publicMoq } from '@/lib/inventory-public-fields'
 
@@ -381,16 +387,22 @@ export default function LiveStockBoard({
                   <tr key={item.id} className="transition-colors hover:bg-teal-DEFAULT/[0.04]">
                     <td className="px-4 py-3">
                       <Link href={`/inventory/${item.slug}`} className="flex items-center gap-3 group">
-                        <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-border bg-[#080C11]">
-                          <Image
-                            unoptimized
-                            src={getInventoryImageSrc(item.images)}
-                            alt={item.title}
-                            fill
-                            sizes="44px"
-                            className="object-contain p-1"
-                          />
-                        </div>
+                        {(() => {
+                          const thumbSrc = getInventoryImageSrc(item.images)
+                          const studioThumb = isStudioPackshotImage(thumbSrc)
+                          return (
+                            <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-border bg-[#0B111A]">
+                              <Image
+                                unoptimized
+                                src={thumbSrc}
+                                alt={item.title}
+                                fill
+                                sizes="44px"
+                                className={studioThumb ? 'object-cover' : 'object-contain p-1'}
+                              />
+                            </div>
+                          )
+                        })()}
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-foreground group-hover:text-teal-DEFAULT">
                             {item.title}

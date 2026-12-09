@@ -139,6 +139,10 @@ export function hasRealInventoryImage(images: string[] | null | undefined) {
   return Boolean(source && !source.includes('placehold.co') && source !== '/images/inventory-placeholder.svg')
 }
 
+export function isStudioPackshotImage(src: string | null | undefined) {
+  return Boolean(src && src.startsWith('/images/inventory-media/'))
+}
+
 export function toSlug(value: string) {
   return value
     .toLowerCase()

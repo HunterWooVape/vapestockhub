@@ -169,7 +169,7 @@ export default function InventoryDetailView({ item, relatedItems }: { item: Inve
                   {soldOut && <Archive className="size-3.5" aria-hidden="true" />}
                   {soldOut ? 'Sold out' : onRequest ? 'Availability on Request' : reconfirm ? 'Availability to reconfirm' : 'Live stock'}
                 </span>
-                {!soldOut && !onRequest && item.is_urgent_clearance && (
+                {!soldOut && item.is_urgent_clearance && (
                   <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-rose-200">
                     <Zap className="size-3" aria-hidden="true" />
                     Urgent Clearance
