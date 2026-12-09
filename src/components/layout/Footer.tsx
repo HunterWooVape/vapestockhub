@@ -1,6 +1,14 @@
 import Link from 'next/link'
 
-import { getTrackedContactHref, siteConfig } from '@/lib/site'
+import {
+  BLOG_BASE_PATH,
+  BRAND_BASE_PATH,
+  CLEARANCE_PATH,
+  getTrackedContactHref,
+  PRICE_BASE_PATH,
+  siteConfig,
+  WHOLESALE_BASE_PATH,
+} from '@/lib/site'
 
 export default function Footer() {
   return (
@@ -17,32 +25,32 @@ export default function Footer() {
               </span>
             </Link>
             <p className="max-w-sm text-sm leading-6 text-muted">
-              A live B2B vape clearance and closeout inventory desk. Track wholesale lots by warehouse, brand, and clearance price band before moving into direct inquiry.
+              B2B wholesale disposable vapes and clearance deals across global warehouses. Direct Telegram and WhatsApp inquiry.
             </p>
           </div>
 
           <div>
-            <h4 className="mb-4 text-sm font-semibold text-foreground">Quick Links</h4>
+            <h4 className="mb-4 text-sm font-semibold text-foreground">Wholesale</h4>
             <ul className="space-y-2 text-sm text-muted">
-              <li><Link href="/inventory" className="transition-colors hover:text-foreground">Live Wholesale Stock</Link></li>
-              <li><Link href="/price/under-3" className="transition-colors hover:text-foreground">Clearance Under $3</Link></li>
-              <li><Link href="/brand" className="transition-colors hover:text-foreground">Browse by Brand</Link></li>
-              <li><Link href="/price" className="transition-colors hover:text-foreground">Price Bands</Link></li>
-              <li><Link href="/blog" className="transition-colors hover:text-foreground">Sourcing Guides</Link></li>
+              <li><Link href={WHOLESALE_BASE_PATH} className="transition-colors hover:text-foreground">Wholesale Vapes</Link></li>
+              <li><Link href={CLEARANCE_PATH} className="transition-colors hover:text-foreground">Clearance Vapes</Link></li>
+              <li><Link href={BRAND_BASE_PATH} className="transition-colors hover:text-foreground">Brands</Link></li>
+              <li><Link href={PRICE_BASE_PATH} className="transition-colors hover:text-foreground">Price Ranges</Link></li>
+              <li><Link href={BLOG_BASE_PATH} className="transition-colors hover:text-foreground">Guides</Link></li>
               <li><Link href="/about" className="transition-colors hover:text-foreground">About</Link></li>
               <li><Link href="/contact" className="transition-colors hover:text-foreground">Contact</Link></li>
             </ul>
           </div>
 
           <div>
-            <h4 className="mb-4 text-sm font-semibold text-foreground">Direct Desk</h4>
+            <h4 className="mb-4 text-sm font-semibold text-foreground">Contact</h4>
             <ul className="space-y-2 text-sm text-muted">
               <li>
                 <a
                   href={getTrackedContactHref({ channel: 'telegram', sourcePageType: 'contact', sourcePageSlug: 'footer' })}
                   className="transition-colors hover:text-teal-DEFAULT"
                 >
-                  Telegram Clearance Desk
+                  Telegram
                 </a>
               </li>
               <li>
@@ -50,7 +58,7 @@ export default function Footer() {
                   href={getTrackedContactHref({ channel: 'whatsapp', sourcePageType: 'contact', sourcePageSlug: 'footer' })}
                   className="transition-colors hover:text-teal-DEFAULT"
                 >
-                  WhatsApp Wholesale Sales
+                  WhatsApp
                 </a>
               </li>
               <li>

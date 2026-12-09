@@ -4,6 +4,7 @@ import {
   normalizeProductTypeValue,
   normalizeWarehouseLocation,
 } from './admin-inventory'
+import { getWholesalePath } from './routes'
 import { toSlug, type InventoryStockMode } from './inventory'
 import { inventoryPublishIssues } from './inventory-entry'
 import {
@@ -306,12 +307,38 @@ export function buildIntakeDraftPayload(input: IntakeDraftInput): IntakeBuildRes
 
 const DEFAULT_PUBLIC_SITE_URL = 'https://www.vapestockhub.com'
 
+function isLoopbackOrLocalHostname(hostname: string): boolean {
+  const normalized = hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  return (
+    normalized === 'localhost' ||
+    normalized === '127.0.0.1' ||
+    normalized === '0.0.0.0' ||
+    normalized === '::1' ||
+    normalized.endsWith('.localhost') ||
+    normalized.endsWith('.local') ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(normalized)
+  )
+}
+
 export function resolvePublicBroadcastSiteUrl(siteUrl: string): string {
-  const trimmed = siteUrl.trim().replace(/\/+$/, '')
-  if (!trimmed || /^https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?::\d+)?(?:\/|$)/i.test(trimmed)) {
+  const trimmed = siteUrl.trim()
+  if (!trimmed) {
     return DEFAULT_PUBLIC_SITE_URL
   }
-  return trimmed
+
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'https:') {
+      return DEFAULT_PUBLIC_SITE_URL
+    }
+    if (isLoopbackOrLocalHostname(parsed.hostname)) {
+      return DEFAULT_PUBLIC_SITE_URL
+    }
+    const cleanPath = parsed.pathname.replace(/\/+$/, '')
+    return `${parsed.protocol}//${parsed.host}${cleanPath}`
+  } catch {
+    return DEFAULT_PUBLIC_SITE_URL
+  }
 }
 
 export function generateChannelBroadcasts(
@@ -320,16 +347,16 @@ export function generateChannelBroadcasts(
   siteUrl: string
 ) {
   const cleanSiteUrl = resolvePublicBroadcastSiteUrl(siteUrl)
-  const listingUrl = `${cleanSiteUrl}/inventory/${slug}`
+  const listingUrl = `${cleanSiteUrl}${getWholesalePath(slug)}`
   const isOnRequest = payload.stock_mode === 'on_request'
   const isPublicPrice = !isOnRequest && payload.contact_visibility === 'public' && payload.pricing_mode === 'exact_price' && payload.price !== null
   const isPublicMoq = !isOnRequest && payload.moq_public && payload.moq !== null
 
   const badge = payload.is_urgent_clearance
-    ? '⚡ URGENT CLEARANCE DROP'
+    ? '⚡ URGENT CLEARANCE'
     : isOnRequest
-      ? '🔎 FRESH SOURCE — AVAILABILITY ON REQUEST'
-      : '🔥 NEW WHOLESALE CLEARANCE LOT'
+      ? '🔎 AVAILABILITY ON REQUEST'
+      : '🔥 NEW WHOLESALE DROP'
 
   const flavorCount = payload.stock_rows.length > 0
     ? new Set(payload.stock_rows.map((row) => row.flavor)).size
@@ -345,7 +372,7 @@ export function generateChannelBroadcasts(
 
   const priceLine = isPublicPrice
     ? `$${payload.price!.toFixed(2)} / unit`
-    : 'Direct Lot · Price on Inquiry'
+    : 'Direct Inquiry Price'
 
   const stockLine = isOnRequest
     ? 'On request (confirm live sheet)'
@@ -356,18 +383,18 @@ export function generateChannelBroadcasts(
     '',
     `📦 ${payload.title}`,
     `🏷 Brand: ${payload.brand}${payload.product_type ? ` | ${payload.product_type}` : ''}`,
-    `📊 Stock: ${stockLine}`,
+    `📊 Available: ${stockLine}`,
     `💵 Price: ${priceLine}`,
     isPublicMoq ? `📌 MOQ: ${payload.moq!.toLocaleString('en-US')} pcs` : null,
     payload.warehouse_location ? `📍 Warehouse: ${payload.warehouse_location}` : null,
     specParts.length > 0 ? `⚙️ Specs: ${specParts.join(' · ')}` : null,
     '',
-    `👉 Full manifest & specs: ${listingUrl}`,
-    '💬 DM now to lock stock — clearance lots move fast.',
+    `👉 Full specs & flavors: ${listingUrl}`,
+    '💬 DM now to confirm live allocation.',
   ].filter((line): line is string => line !== null)
 
   const whatsappParts = [
-    `[VapeStockHub ${payload.is_urgent_clearance ? 'Clearance' : 'Stock Alert'}] ${payload.title}`,
+    `[VapeStockHub ${payload.is_urgent_clearance ? 'Clearance' : 'Wholesale'}] ${payload.title}`,
     `Qty: ${stockLine}`,
     `Price: ${priceLine}`,
     isPublicMoq ? `MOQ: ${payload.moq!.toLocaleString('en-US')} pcs` : null,

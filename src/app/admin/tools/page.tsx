@@ -15,6 +15,7 @@ import {
   parseInventoryAiDraftPackage,
 } from '@/lib/admin-inventory'
 import { toSlug } from '@/lib/inventory'
+import { CLEARANCE_PATH, getWholesalePath, WHOLESALE_BASE_PATH } from '@/lib/site'
 import { createAdminClient } from '@/lib/supabase/admin'
 import {
   adminSessionCookieName,
@@ -78,8 +79,9 @@ function buildToolsPageRedirect(params: Record<string, string | null | undefined
 function revalidateInventoryRoutes(slug?: string) {
   revalidatePath('/admin')
   revalidatePath('/admin/tools')
-  revalidatePath('/inventory')
-  revalidatePath('/inventory/[slug]', 'page')
+  revalidatePath(WHOLESALE_BASE_PATH)
+  revalidatePath(`${WHOLESALE_BASE_PATH}/[slug]`, 'page')
+  revalidatePath(CLEARANCE_PATH)
   revalidatePath('/market')
   revalidatePath('/market/[slug]', 'page')
   revalidatePath('/brand')
@@ -89,7 +91,7 @@ function revalidateInventoryRoutes(slug?: string) {
   revalidatePath('/sitemap.xml')
 
   if (slug) {
-    revalidatePath(`/inventory/${slug}`)
+    revalidatePath(getWholesalePath(slug))
   }
 }
 

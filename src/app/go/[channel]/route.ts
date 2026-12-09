@@ -7,11 +7,21 @@ import {
   leadRouteGuardCookieName,
   serializeLeadRouteGuardState,
 } from '@/lib/request-guard'
-import { getTelegramUrl, getWhatsAppUrl } from '@/lib/site'
+import { getTelegramUrl, getWhatsAppUrl, type TrackedSourcePageType } from '@/lib/site'
 
 export const dynamic = 'force-dynamic'
 
-const allowedSourcePageTypes = new Set(['inventory', 'market', 'brand', 'price', 'home', 'contact', 'blog'])
+const allowedSourcePageTypes = new Set<TrackedSourcePageType>([
+  'wholesale',
+  'clearance',
+  'inventory',
+  'market',
+  'brand',
+  'price',
+  'home',
+  'contact',
+  'blog',
+])
 const maxTrackedSlugLength = 120
 const maxTrackedMessageLength = 500
 
@@ -50,9 +60,9 @@ export async function GET(
   }
 
   const rawSourcePageType = searchParams.get('sourcePageType')
-  const sourcePageType = allowedSourcePageTypes.has(rawSourcePageType ?? '')
-    ? (rawSourcePageType as 'inventory' | 'market' | 'brand' | 'price' | 'home' | 'contact' | 'blog')
-    : 'inventory'
+  const sourcePageType: TrackedSourcePageType = allowedSourcePageTypes.has(rawSourcePageType as TrackedSourcePageType)
+    ? (rawSourcePageType as TrackedSourcePageType)
+    : 'wholesale'
   const sourcePageSlug = normalizeTrackedSlug(searchParams.get('sourcePageSlug'), 'unknown')
   const itemSlug = normalizeTrackedSlug(searchParams.get('itemSlug'), '')
   const message = normalizeTrackedMessage(searchParams.get('message'))

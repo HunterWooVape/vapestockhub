@@ -5,37 +5,37 @@ const trustPageItems = [
     key: 'about',
     href: '/about',
     label: 'About',
-    description: 'Understand our B2B inventory model, operating principles, and platform scope.',
+    description: 'How our B2B wholesale discovery and inquiry model operates.',
   },
   {
     key: 'contact',
     href: '/contact',
     label: 'Contact',
-    description: 'Use Telegram, WhatsApp, or email for business inquiries and inventory follow-up.',
+    description: 'Telegram, WhatsApp, and email for wholesale inquiries.',
   },
   {
     key: 'privacy',
     href: '/privacy',
     label: 'Privacy Policy',
-    description: 'Review how browsing, inquiry, and operational data are handled across the platform.',
+    description: 'How browsing, inquiry routing, and operational logs are handled.',
   },
   {
     key: 'terms',
     href: '/terms',
     label: 'Terms of Service',
-    description: 'See the platform rules, role boundaries, and responsibility limits for B2B use.',
+    description: 'Platform scope, B2B-only rules, and responsibility limits.',
   },
   {
     key: 'shipping-returns',
     href: '/shipping-returns',
     label: 'Shipping & Returns',
-    description: 'Review quote-based B2B shipping context and direct return-term confirmation.',
+    description: 'Quote-based B2B freight and direct return-term confirmation.',
   },
   {
     key: 'compliance',
     href: '/compliance',
     label: 'Compliance',
-    description: 'Check the lawful-trade principles and due-diligence expectations for age-restricted products.',
+    description: 'Lawful-trade principles and destination due diligence.',
   },
 ] as const
 
@@ -48,13 +48,8 @@ export default function TrustCenterLinks({ currentPage }: TrustCenterLinksProps)
 
   return (
     <section className="border-t border-border pt-8">
-      <div className="mb-6">
-        <h2 className="text-2xl font-bold">Related Trust Pages</h2>
-        <p className="mt-2 max-w-3xl text-muted">
-          Review the key pages that explain how VapeStockHub operates, how inquiries are handled, and where compliance responsibility remains with business users.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <h2 className="mb-6 text-2xl font-bold">Trust &amp; Legal</h2>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {relatedItems.map((item) => (
           <Link
             key={item.key}

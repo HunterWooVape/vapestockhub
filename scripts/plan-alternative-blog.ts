@@ -76,7 +76,7 @@ type CliOptions = {
 function printUsage() {
   console.log(`
 Usage:
-  npx tsx scripts/plan-alternative-blog.ts --keyword "geek bar alternative" --title "Best Geek Bar Alternatives for Wholesale Buyers in 2026" --urls "https://vapestockhub.com/inventory/slug-a,https://vapestockhub.com/inventory/slug-b"
+  npx tsx scripts/plan-alternative-blog.ts --keyword "geek bar alternative" --title "Best Geek Bar Alternatives for Wholesale Buyers in 2026" --urls "https://vapestockhub.com/wholesale/slug-a,https://vapestockhub.com/wholesale/slug-b"
 
 Optional flags:
   --slugs "slug-a,slug-b"
@@ -155,10 +155,10 @@ function extractSlugFromSource(value: string) {
 
   try {
     const parsed = new URL(trimmed)
-    const match = parsed.pathname.match(/\/inventory\/([^/?#]+)/i)
+    const match = parsed.pathname.match(/\/(?:wholesale|inventory)\/([^/?#]+)/i)
     return match?.[1] ?? null
   } catch {
-    const match = trimmed.match(/\/inventory\/([^/?#]+)/i)
+    const match = trimmed.match(/\/(?:wholesale|inventory)\/([^/?#]+)/i)
     return match?.[1] ?? null
   }
 }

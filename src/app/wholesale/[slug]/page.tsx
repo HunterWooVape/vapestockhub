@@ -7,10 +7,10 @@ import { type InventoryRecord, toSlug } from '@/lib/inventory'
 import { isAvailableStock, isStockOnRequest } from '@/lib/inventory-lifecycle'
 import { buildInventoryJsonLd, buildInventoryMetadataDescription } from '@/lib/inventory-seo'
 import { getPublicInventory } from '@/lib/public-inventory'
-import { siteConfig } from '@/lib/site'
+import { getWholesaleUrl } from '@/lib/site'
 
 // 同一次请求共用查询结果；公开读取不跨请求缓存库存状态。
-const getInventoryItem = cache(async (slug: string) => {
+const getWholesaleItem = cache(async (slug: string) => {
   return (await getPublicInventory()).find((item) => item.slug === slug) ?? null
 })
 
@@ -29,42 +29,40 @@ function getSeoProductType(productType: string) {
   return 'Vape'
 }
 
-function buildInventoryMetadataTitle(item: InventoryRecord) {
-  return `${item.title} Wholesale ${getSeoProductType(item.product_type)} Stock | VapeStockHub`
+function buildWholesaleMetadataTitle(item: InventoryRecord) {
+  return `${item.title} Wholesale ${getSeoProductType(item.product_type)} | VapeStockHub`
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const resolvedParams = await params
-  const item = await getInventoryItem(resolvedParams.slug)
+  const item = await getWholesaleItem(resolvedParams.slug)
 
   if (!item) {
     return { title: 'Not Found | VapeStockHub' }
   }
 
   return {
-    title: buildInventoryMetadataTitle(item),
+    title: buildWholesaleMetadataTitle(item),
     description: buildInventoryMetadataDescription(item),
     alternates: {
-      canonical: `${siteConfig.url}/inventory/${resolvedParams.slug}`,
+      canonical: getWholesaleUrl(resolvedParams.slug),
     },
   }
 }
 
-export default async function InventoryDetailPage({
+export default async function WholesaleDetailPage({
   params,
 }: {
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const item = await getInventoryItem(slug)
+  const item = await getWholesaleItem(slug)
   if (!item) notFound()
 
   const brandSlug = toSlug(item.brand)
   const warehouseSlug = toSlug(item.warehouse_location)
   const productTypeKey = item.product_type.trim().toLowerCase()
 
-  // Prioritize active alternatives: detailed available lots first (with on_request fallback),
-  // then same brand -> same product type -> similar puff class -> same warehouse -> urgent clearance -> newest (no market dependency)
   const relatedItems = (await getPublicInventory())
     .filter((other) => (isAvailableStock(other) || isStockOnRequest(other)) && other.id !== item.id)
     .map((other) => {

@@ -10,14 +10,14 @@ const googleSiteVerification = process.env.GOOGLE_SITE_VERIFICATION?.trim() || '
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
-  title: "VapeStockHub | Global Vape Inventory Marketplace",
-  description: "B2B platform for vape inventory, wholesale, and clearance.",
+  title: "VapeStockHub | Wholesale Disposable Vapes & Clearance Supplier",
+  description: "B2B wholesale disposable vapes, clearance deals, and bulk warehouse stock for trade buyers.",
   alternates: {
     canonical: '/',
   },
   openGraph: {
-    title: "VapeStockHub | Global Vape Inventory Marketplace",
-    description: "B2B platform for vape inventory, wholesale, and clearance.",
+    title: "VapeStockHub | Wholesale Disposable Vapes & Clearance Supplier",
+    description: "B2B wholesale disposable vapes, clearance deals, and bulk warehouse stock for trade buyers.",
     url: siteConfig.url,
     siteName: siteConfig.name,
     type: 'website',

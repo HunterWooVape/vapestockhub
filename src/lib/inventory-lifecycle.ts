@@ -44,6 +44,43 @@ export function sortInventoryByAvailability<T extends Pick<InventoryRecord, 'sta
   })
 }
 
+export function isClearanceLot(
+  item: Pick<InventoryRecord, 'status' | 'stock_mode' | 'is_urgent_clearance' | 'price' | 'contact_visibility' | 'pricing_mode'>
+) {
+  if (!isAvailableStock(item) && !isStockOnRequest(item)) return false
+  if (item.is_urgent_clearance) return true
+  return hasPublicPrice(item) && item.price !== null && item.price < 3
+}
+
+export function getClearanceItems<
+  T extends Pick<InventoryRecord, 'status' | 'stock_mode' | 'is_urgent_clearance' | 'price' | 'contact_visibility' | 'pricing_mode' | 'created_at'>,
+>(items: T[]): T[] {
+  return items
+    .filter(isClearanceLot)
+    .sort((left, right) => {
+      const statusOrder = inventoryAvailabilityRank(left) - inventoryAvailabilityRank(right)
+      if (statusOrder) return statusOrder
+      const urgentDiff = Number(Boolean(right.is_urgent_clearance)) - Number(Boolean(left.is_urgent_clearance))
+      if (urgentDiff) return urgentDiff
+      return right.created_at.localeCompare(left.created_at)
+    })
+}
+
+export function getSoldOutAlternativesHeading(
+  relatedItems: Array<Pick<InventoryRecord, 'status' | 'stock_mode'>>
+): { title: string; subtitle: string | null } {
+  if (relatedItems.length > 0 && relatedItems.every(isStockOnRequest)) {
+    return {
+      title: 'Wholesale Alternatives — Availability on Request',
+      subtitle: 'Live quantities, flavors, and pricing are confirmed on inquiry.',
+    }
+  }
+  return {
+    title: 'Available Wholesale Alternatives',
+    subtitle: null,
+  }
+}
+
 export function selectPriorityClearanceItems<
   T extends Pick<InventoryRecord, 'status' | 'stock_mode' | 'is_featured' | 'is_urgent_clearance' | 'created_at'>,
 >(items: T[], limit = 5): T[] {

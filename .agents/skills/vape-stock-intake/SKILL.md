@@ -34,7 +34,7 @@ description: Agent-First workflow for VapeStockHub to digest raw supplier invent
 
 - **L1 — Quick Sourcing (`stock_mode: "on_request"`)**: Brand + model only -> S1/S2/S3 hardware specs + Dark Studio main image + verified **reference flavor lineup** -> fast SEO & inquiry capture (`quantity: null`, `price: null`, `moq: null`).
 - **L2 — Verified Clearance Lot (`stock_mode: "detailed"`)**: Full manifest -> `stock_rows`, `quantity`, `warehouse_location`, `production_date_text` (when supplied), public clearance price OR `inquiry_only` (`contact_visibility: "contact_required"`), optional public MOQ -> full Homepage Priority / Ticker / TG & WA drop readiness.
-- **L3 — SEO Guides & Hubs**: `/blog/[slug]`, `/price/under-3`, `/brand/[slug]`, dynamically embedding live L1/L2 stock.
+- **L3 — SEO Guides & Hubs**: `/wholesale`, `/wholesale/[slug]`, `/clearance`, `/price/under-3`, `/brand/[slug]`, `/blog/[slug]`, dynamically embedding live L1/L2 stock.
 
 ---
 

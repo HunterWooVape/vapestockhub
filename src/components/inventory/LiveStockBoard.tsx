@@ -15,6 +15,7 @@ import {
 } from '@/lib/inventory'
 import { hasPublicPrice, isAvailableStock, isSoldOut, isStockOnRequest } from '@/lib/inventory-lifecycle'
 import { publicMoq } from '@/lib/inventory-public-fields'
+import { getWholesalePath } from '@/lib/site'
 
 type BoardTab = 'available' | 'on_request' | 'sold'
 type ViewMode = 'cards' | 'sheet'
@@ -81,7 +82,6 @@ export default function LiveStockBoard({
     tabRefs.current[nextTab]?.focus()
   }
 
-  // Build top warehouses & brands from live lots (detailed + on_request) first, falling back to all items only when no live lots exist
   const liveAll = useMemo(() => [...availableAll, ...onRequestAll], [availableAll, onRequestAll])
   const facetSource = liveAll.length > 0 ? liveAll : items
   const topWarehouses = useMemo(
@@ -120,7 +120,6 @@ export default function LiveStockBoard({
 
   return (
     <div className="space-y-5">
-      {/* Quick Filter Pills — Warehouse, Under $3, Direct Lots, Brands (No Market) */}
       {showQuickFilters && (
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -132,7 +131,7 @@ export default function LiveStockBoard({
                 : 'border-border bg-surface text-foreground/80 hover:border-teal-DEFAULT/50 hover:text-foreground'
             }`}
           >
-            All Lots
+            All
           </button>
 
           <button
@@ -145,7 +144,7 @@ export default function LiveStockBoard({
             }`}
           >
             <Flame className="size-3" aria-hidden="true" />
-            Under $3 Clearance
+            Under $3
           </button>
 
           <button
@@ -158,7 +157,7 @@ export default function LiveStockBoard({
             }`}
           >
             <Lock className="size-3" aria-hidden="true" />
-            Direct Controlled Lots
+            Inquiry Price
           </button>
 
           {topWarehouses.map((wh) => {
@@ -200,11 +199,10 @@ export default function LiveStockBoard({
         </div>
       )}
 
-      {/* Status Tabs + Cards / B2B Stock Sheet Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div
           role="tablist"
-          aria-label="Inventory status"
+          aria-label="Availability status"
           onKeyDown={handleTabKeyDown}
           className="flex flex-wrap gap-2"
         >
@@ -223,7 +221,7 @@ export default function LiveStockBoard({
                 : 'border-border bg-surface text-muted hover:text-foreground'
             }`}
           >
-            Available Now <span className="tabular-nums opacity-80">({availableAll.length})</span>
+            Available <span className="tabular-nums opacity-80">({availableAll.length})</span>
           </button>
 
           {onRequestAll.length > 0 && (
@@ -262,14 +260,14 @@ export default function LiveStockBoard({
                   : 'border-border bg-surface text-muted hover:text-foreground'
               }`}
             >
-              Past Deals · Sold Out <span className="tabular-nums opacity-80">({soldAll.length})</span>
+              Sold Out <span className="tabular-nums opacity-80">({soldAll.length})</span>
             </button>
           )}
         </div>
 
         <div className="flex items-center gap-3">
           <span className="hidden text-xs tabular-nums text-muted sm:inline">
-            {tabItems.length} {tabItems.length === 1 ? 'lot' : 'lots'}
+            {tabItems.length}
           </span>
           <div className="inline-flex rounded-lg border border-border bg-surface p-0.5">
             <button
@@ -290,187 +288,178 @@ export default function LiveStockBoard({
               }`}
             >
               <Table2 className="size-3.5" aria-hidden="true" />
-              Stock Sheet
+              Table
             </button>
           </div>
         </div>
       </div>
 
-      {/* Content Area */}
       <div
         id={`${boardId}-panel`}
         role="tabpanel"
         aria-labelledby={`${boardId}-tab-${tab}`}
       >
-      {tabItems.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-surface/50 px-6 py-10 text-center">
-          <p className="text-base font-semibold text-foreground">
-            {quickFilter !== 'all'
-              ? 'No lots match this quick filter right now.'
-              : tab === 'available'
-                ? 'Fresh clearance lots are being verified now.'
-                : 'No listings in this tab yet.'}
-          </p>
-          <p className="mx-auto mt-2 max-w-lg text-sm text-muted">
-            {quickFilter !== 'all'
-              ? 'Reset filters to see all lots, or message our desk for incoming warehouse stock.'
-              : 'Send your target brand, puff range, quantity, and warehouse preference to receive our live sheet first.'}
-          </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            {quickFilter !== 'all' && (
-              <button
-                type="button"
-                onClick={() => setQuickFilter('all')}
-                className="rounded-lg border border-border bg-background px-4 py-2.5 text-xs font-semibold text-foreground hover:border-teal-DEFAULT"
+        {tabItems.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-border bg-surface/50 px-6 py-10 text-center">
+            <p className="text-base font-semibold text-foreground">
+              {quickFilter !== 'all' ? 'No matching items.' : 'No listings in this view.'}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              {quickFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setQuickFilter('all')}
+                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-xs font-semibold text-foreground hover:border-teal-DEFAULT"
+                >
+                  Reset Filters
+                </button>
+              )}
+              <a
+                href={telegramHref}
+                className="rounded-lg bg-teal-DEFAULT px-5 py-2.5 text-xs font-bold text-background transition-colors hover:bg-teal-hover"
               >
-                Reset Quick Filters
-              </button>
-            )}
-            <a
-              href={telegramHref}
-              className="rounded-lg bg-teal-DEFAULT px-5 py-2.5 text-xs font-bold text-background transition-colors hover:bg-teal-hover"
-            >
-              Request Stock Sheet on Telegram
-            </a>
-            <a
-              href={whatsappHref}
-              className="rounded-lg border border-border bg-surface px-5 py-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-background"
-            >
-              WhatsApp Desk
-            </a>
-            {tab === 'available' && soldAll.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuickFilter('all')
-                  setTab('sold')
-                }}
-                className="rounded-lg border border-border bg-background px-4 py-2.5 text-xs font-semibold text-muted hover:text-foreground"
+                Telegram
+              </a>
+              <a
+                href={whatsappHref}
+                className="rounded-lg border border-border bg-surface px-5 py-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-background"
               >
-                Browse Past Deals ({soldAll.length}) →
-              </button>
-            )}
+                WhatsApp
+              </a>
+              {tab === 'available' && soldAll.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickFilter('all')
+                    setTab('sold')
+                  }}
+                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-xs font-semibold text-muted hover:text-foreground"
+                >
+                  Sold Out ({soldAll.length}) →
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-      ) : viewMode === 'cards' ? (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {tabItems.map((item) => (
-            <InventoryCard key={item.id} item={item} />
-          ))}
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
-          <table className="w-full min-w-[640px] border-collapse text-left text-xs sm:text-sm">
-            <thead>
-              <tr className="border-b border-border bg-[#0D131C] text-[11px] uppercase tracking-wider text-muted">
-                <th className="px-3.5 py-3 font-semibold">Product / Specs</th>
-                <th className="px-3 py-3 font-semibold">Stock</th>
-                <th className="px-3 py-3 font-semibold">Price / Mode</th>
-                <th className="px-3 py-3 font-semibold">Warehouse</th>
-                <th className="px-3.5 py-3 text-right font-semibold">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/70">
-              {tabItems.map((item) => {
-                const sold = isSoldOut(item)
-                const req = isStockOnRequest(item)
-                const pubPrice = hasPublicPrice(item)
-                const moq = publicMoq(item)
-                const specs = [
-                  item.puff && item.puff > 0 ? `${item.puff.toLocaleString('en-US')} puffs` : null,
-                  item.nicotine || null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
+        ) : viewMode === 'cards' ? (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {tabItems.map((item) => (
+              <InventoryCard key={item.id} item={item} />
+            ))}
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
+            <table className="w-full min-w-[640px] border-collapse text-left text-xs sm:text-sm">
+              <thead>
+                <tr className="border-b border-border bg-[#0D131C] text-[11px] uppercase tracking-wider text-muted">
+                  <th className="px-3.5 py-3 font-semibold">Product</th>
+                  <th className="px-3 py-3 font-semibold">Quantity</th>
+                  <th className="px-3 py-3 font-semibold">Price</th>
+                  <th className="px-3 py-3 font-semibold">Warehouse</th>
+                  <th className="px-3.5 py-3 text-right font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/70">
+                {tabItems.map((item) => {
+                  const sold = isSoldOut(item)
+                  const req = isStockOnRequest(item)
+                  const pubPrice = hasPublicPrice(item)
+                  const moq = publicMoq(item)
+                  const detailHref = getWholesalePath(item.slug)
+                  const specs = [
+                    item.puff && item.puff > 0 ? `${item.puff.toLocaleString('en-US')} puffs` : null,
+                    item.nicotine || null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
 
-                return (
-                  <tr key={item.id} className="transition-colors hover:bg-teal-DEFAULT/[0.04]">
-                    <td className="px-4 py-3">
-                      <Link href={`/inventory/${item.slug}`} className="flex items-center gap-3 group">
-                        {(() => {
-                          const thumbSrc = getInventoryImageSrc(item.images)
-                          const studioThumb = isStudioPackshotImage(thumbSrc)
-                          return (
-                            <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-border bg-[#0B111A]">
-                              <Image
-                                unoptimized
-                                src={thumbSrc}
-                                alt={item.title}
-                                fill
-                                sizes="44px"
-                                className={studioThumb ? 'object-cover' : 'object-contain p-1'}
-                              />
-                            </div>
-                          )
-                        })()}
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold text-foreground group-hover:text-teal-DEFAULT">
-                            {item.title}
-                          </p>
-                          <p className="text-[11px] text-muted">
-                            {item.brand}
-                            {specs ? ` · ${specs}` : ''}
-                          </p>
-                        </div>
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3 tabular-nums">
-                      {req ? (
-                        <span className="font-medium text-sky-300">Confirm live</span>
-                      ) : sold ? (
-                        <span className="text-muted">Sold out</span>
-                      ) : (
-                        <div>
-                          <span className="font-bold text-foreground">
-                            {(item.quantity ?? 0).toLocaleString('en-US')} pcs
+                  return (
+                    <tr key={item.id} className="transition-colors hover:bg-teal-DEFAULT/[0.04]">
+                      <td className="px-4 py-3">
+                        <Link href={detailHref} className="flex items-center gap-3 group">
+                          {(() => {
+                            const thumbSrc = getInventoryImageSrc(item.images)
+                            const studioThumb = isStudioPackshotImage(thumbSrc)
+                            return (
+                              <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-border bg-[#0B111A]">
+                                <Image
+                                  unoptimized
+                                  src={thumbSrc}
+                                  alt={item.title}
+                                  fill
+                                  sizes="44px"
+                                  className={studioThumb ? 'object-cover' : 'object-contain p-1'}
+                                />
+                              </div>
+                            )
+                          })()}
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-foreground group-hover:text-teal-DEFAULT">
+                              {item.title}
+                            </p>
+                            <p className="text-[11px] text-muted">
+                              {item.brand}
+                              {specs ? ` · ${specs}` : ''}
+                            </p>
+                          </div>
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3 tabular-nums">
+                        {req ? (
+                          <span className="font-medium text-sky-300">On Request</span>
+                        ) : sold ? (
+                          <span className="text-muted">Sold out</span>
+                        ) : (
+                          <div>
+                            <span className="font-bold text-foreground">
+                              {(item.quantity ?? 0).toLocaleString('en-US')} pcs
+                            </span>
+                            {moq && <p className="text-[11px] text-muted">MOQ {moq.toLocaleString('en-US')}</p>}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 tabular-nums">
+                        {sold ? (
+                          <span className="rounded border border-white/15 bg-white/5 px-2 py-0.5 text-[11px] text-muted">
+                            Sold out
                           </span>
-                          {moq && <p className="text-[11px] text-muted">MOQ {moq.toLocaleString('en-US')}</p>}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 tabular-nums">
-                      {sold ? (
-                        <span className="rounded border border-white/15 bg-white/5 px-2 py-0.5 text-[11px] text-muted">
-                          Cleared
-                        </span>
-                      ) : req ? (
-                        <span className="rounded border border-sky-400/35 bg-sky-400/10 px-2 py-0.5 text-[11px] font-semibold text-sky-300">
-                          On Request
-                        </span>
-                      ) : pubPrice ? (
-                        <span className="text-base font-extrabold text-teal-DEFAULT">
-                          ${item.price!.toFixed(2)}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded border border-amber-400/35 bg-amber-400/10 px-2 py-0.5 text-[11px] font-bold text-amber-200">
-                          <Lock className="size-3" aria-hidden="true" />
-                          Direct Inquiry
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 font-medium text-foreground/90">
-                      {item.warehouse_location || 'On inquiry'}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Link
-                        href={`/inventory/${item.slug}`}
-                        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-                          sold
-                            ? 'border border-border bg-background text-foreground hover:border-teal-DEFAULT'
-                            : 'bg-teal-DEFAULT text-background hover:bg-teal-hover'
-                        }`}
-                      >
-                        {sold ? 'Alternatives' : req ? 'Details' : 'Lock Stock'}
-                        <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                      </Link>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+                        ) : req ? (
+                          <span className="rounded border border-sky-400/35 bg-sky-400/10 px-2 py-0.5 text-[11px] font-semibold text-sky-300">
+                            On Request
+                          </span>
+                        ) : pubPrice ? (
+                          <span className="text-base font-extrabold text-teal-DEFAULT">
+                            ${item.price!.toFixed(2)}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded border border-amber-400/35 bg-amber-400/10 px-2 py-0.5 text-[11px] font-bold text-amber-200">
+                            <Lock className="size-3" aria-hidden="true" />
+                            Inquiry Price
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 font-medium text-foreground/90">
+                        {item.warehouse_location || 'On inquiry'}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Link
+                          href={detailHref}
+                          className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                            sold
+                              ? 'border border-border bg-background text-foreground hover:border-teal-DEFAULT'
+                              : 'bg-teal-DEFAULT text-background hover:bg-teal-hover'
+                          }`}
+                        >
+                          {sold ? 'Alternatives' : req ? 'Inquire' : 'View'}
+                          <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                        </Link>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {viewAllHref && (
@@ -479,7 +468,7 @@ export default function LiveStockBoard({
             href={viewAllHref}
             className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-5 py-2.5 text-xs font-semibold text-foreground transition-colors hover:border-teal-DEFAULT hover:text-teal-DEFAULT"
           >
-            Open Full Live Clearance Board
+            View All Wholesale
             <ArrowUpRight className="size-4" aria-hidden="true" />
           </Link>
         </div>

@@ -19,6 +19,7 @@ import {
   type SupplierSubmissionValues,
 } from '@/lib/submissions'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { CLEARANCE_PATH, getWholesalePath, WHOLESALE_BASE_PATH } from '@/lib/site'
 import {
   adminLoginGuardCookieName,
   adminSessionCookieName,
@@ -199,8 +200,9 @@ function getRetryAfterSeconds(lockedUntil: number) {
 function revalidateInventoryRoutes(slug?: string) {
   revalidatePath('/')
   revalidatePath('/admin')
-  revalidatePath('/inventory')
-  revalidatePath('/inventory/[slug]', 'page')
+  revalidatePath(WHOLESALE_BASE_PATH)
+  revalidatePath(`${WHOLESALE_BASE_PATH}/[slug]`, 'page')
+  revalidatePath(CLEARANCE_PATH)
   revalidatePath('/market')
   revalidatePath('/market/[slug]', 'page')
   revalidatePath('/brand')
@@ -210,7 +212,7 @@ function revalidateInventoryRoutes(slug?: string) {
   revalidatePath('/sitemap.xml')
 
   if (slug) {
-    revalidatePath(`/inventory/${slug}`)
+    revalidatePath(getWholesalePath(slug))
   }
 }
 

@@ -7,6 +7,7 @@ import InventoryEntryForm from '@/components/inventory/InventoryEntryForm'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { adminSessionCookieName, getBackofficeRole, normalizeBackofficeReturnTo } from '@/lib/unlock'
 import type { InventoryRecord } from '@/lib/inventory'
+import { CLEARANCE_PATH, getWholesalePath, WHOLESALE_BASE_PATH } from '@/lib/site'
 import DeleteButton from './DeleteButton'
 
 export const dynamic = 'force-dynamic'
@@ -38,12 +39,12 @@ export default async function EditInventoryPage({ params, searchParams }: {
     if (!admin) redirect('/admin?error=missing-service-role-key')
     const { error } = await admin.from('inventory').delete().eq('id', id)
     if (error) redirect(`/admin/edit/${id}?error=delete-failed`)
-    for (const path of ['/', '/admin', '/inventory', '/sitemap.xml']) revalidatePath(path)
-    for (const path of ['/inventory/[slug]', '/brand/[slug]', '/market/[slug]', '/price/[slug]']) revalidatePath(path, 'page')
+    for (const path of ['/', '/admin', WHOLESALE_BASE_PATH, CLEARANCE_PATH, '/sitemap.xml']) revalidatePath(path)
+    for (const path of [`${WHOLESALE_BASE_PATH}/[slug]`, '/brand/[slug]', '/market/[slug]', '/price/[slug]']) revalidatePath(path, 'page')
     redirect('/admin')
   }
   return <main lang="zh-CN" className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-    <header className="flex flex-wrap items-start justify-between gap-4"><div><Link href={returnTo || '/admin'} className="text-sm text-teal-DEFAULT">返回工作台</Link><h1 className="mt-3 text-2xl font-semibold">编辑库存</h1></div><div className="flex items-center gap-4 text-sm">{['active','sold'].includes(item.status) && <Link href={`/inventory/${item.slug}`} className="text-muted hover:text-teal-DEFAULT">查看正式页</Link>}{role === 'admin' && <form action={deleteInventory}><DeleteButton /></form>}</div></header>
+    <header className="flex flex-wrap items-start justify-between gap-4"><div><Link href={returnTo || '/admin'} className="text-sm text-teal-DEFAULT">返回工作台</Link><h1 className="mt-3 text-2xl font-semibold">编辑库存</h1></div><div className="flex items-center gap-4 text-sm">{['active','sold'].includes(item.status) && <Link href={getWholesalePath(item.slug)} className="text-muted hover:text-teal-DEFAULT">查看正式页</Link>}{role === 'admin' && <form action={deleteInventory}><DeleteButton /></form>}</div></header>
     {query.success && <p role="status" className="rounded-xl border border-teal-DEFAULT/40 bg-teal-DEFAULT/5 p-4 text-sm">{query.success === 'inventory-published' ? '已发布。' : '已保存。'}</p>}
     {query.error && <p role="alert" className="rounded-xl border border-red-400/40 p-4 text-sm">操作未完成，请稍后重试。</p>}
     <InventoryEntryForm key={`${item.id}:${item.updated_at}`} item={item as InventoryRecord} isAdmin={role === 'admin'} knownBrands={knownBrands} returnTo={returnTo ?? ''} />

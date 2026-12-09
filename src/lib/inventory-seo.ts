@@ -1,19 +1,19 @@
 import type { InventoryRecord } from '@/lib/inventory'
 import { getInventoryImageSrc } from '@/lib/inventory'
 import { hasPublicPrice, isSoldOut, isStockOnRequest } from '@/lib/inventory-lifecycle'
-import { siteConfig } from '@/lib/site'
+import { getWholesaleUrl, siteConfig } from '@/lib/site'
 import { publicMoq } from '@/lib/inventory-public-fields'
 
 export function buildInventoryMetadataDescription(item: InventoryRecord) {
   if (isSoldOut(item)) {
-    return `${item.title} wholesale lot — sold out. Review product specifications and previous lot details${item.warehouse_location ? ` for ${item.warehouse_location}` : ''}. Ask about restock or alternative stock.`
+    return `${item.title} wholesale — sold out. View specs${item.warehouse_location ? ` (${item.warehouse_location})` : ''} and available wholesale alternatives.`
   }
-  if (isStockOnRequest(item)) return `${item.title} product specifications. Request current availability and stock details.`
-  return `${item.title} wholesale stock. ${(item.quantity ?? 0).toLocaleString()} pcs listed${publicMoq(item) ? `, MOQ ${publicMoq(item)!.toLocaleString()} pcs` : ''}${item.warehouse_location ? `, warehouse: ${item.warehouse_location}` : ''}. Confirm current availability and pricing by inquiry.`
+  if (isStockOnRequest(item)) return `${item.title} wholesale specifications. Request current availability and bulk pricing.`
+  return `${item.title} wholesale. ${(item.quantity ?? 0).toLocaleString()} pcs available${publicMoq(item) ? `, MOQ ${publicMoq(item)!.toLocaleString()} pcs` : ''}${item.warehouse_location ? `, ${item.warehouse_location} warehouse` : ''}. Confirm pricing by inquiry.`
 }
 
 export function buildInventoryJsonLd(item: InventoryRecord) {
-  const pageUrl = `${siteConfig.url}/inventory/${item.slug}`
+  const pageUrl = getWholesaleUrl(item.slug)
   const image = getInventoryImageSrc(item.images)
   // Google Product 富结果在存在 offers 时要求提供有效的 price 与 priceCurrency。
   // 售罄页旧价、控盘议价与 on_request 不作为当前可成交报价输出，避免触发不完整 Offer 校验错误。

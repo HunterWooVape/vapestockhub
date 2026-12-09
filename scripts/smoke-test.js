@@ -1,9 +1,13 @@
 const SITE_URL = process.env.SITE_URL || 'https://www.vapestockhub.com';
 
 const testPages = [
-  { name: 'Home', path: '/', expectedStatus: 200, contains: ['VapeStockHub'], linkPaths: ['/go/telegram', '/go/whatsapp'] },
-  { name: 'Inventory index', path: '/inventory', expectedStatus: 200, contains: ['Wholesale Disposable Vapes in Bulk'] },
+  { name: 'Home', path: '/', expectedStatus: 200, contains: ['VapeStockHub', 'Wholesale Disposable Vapes'], linkPaths: ['/go/telegram', '/go/whatsapp'] },
+  { name: 'Wholesale index', path: '/wholesale', expectedStatus: 200, contains: ['Wholesale Disposable Vapes in Bulk'] },
+  { name: 'Clearance index', path: '/clearance', expectedStatus: 200, contains: ['Clearance Disposable Vapes'] },
+  { name: 'Legacy inventory redirect', path: '/inventory', expectedStatus: 308, expectedLocation: '/wholesale' },
+  { name: 'Legacy inventory detail redirect', path: '/inventory/test-slug', expectedStatus: 308, expectedLocation: '/wholesale/test-slug' },
   { name: 'Cheap disposable vapes price band', path: '/price/under-3', expectedStatus: 200, contains: ['Cheap Disposable Vapes for Wholesale Clearance'] },
+  { name: 'Market index noindex', path: '/market', expectedStatus: 200, contains: ['noindex'] },
   { name: 'Blog index published state', path: '/blog', expectedStatus: 200, contains: ['Wholesale Vape Sourcing Guides'], notContains: ['noindex'] },
   {
     name: 'Geek Bar alternatives published article',
@@ -13,10 +17,11 @@ const testPages = [
     notContains: ['noindex'],
   },
   {
-    name: 'Sitemap includes published Blog articles',
+    name: 'Sitemap includes wholesale, clearance, and blog; excludes market',
     path: '/sitemap.xml',
     expectedStatus: 200,
-    contains: ['/blog</loc>', '/blog/geek-bar-alternatives-wholesale-buyers'],
+    contains: ['/wholesale</loc>', '/clearance</loc>', '/blog</loc>', '/blog/geek-bar-alternatives-wholesale-buyers'],
+    notContains: ['/market</loc>', '/market/', '/inventory</loc>', '/inventory/'],
   },
   { name: 'Health route', path: '/health', expectedStatus: 200, contains: ['"status":"ok"'] },
   { name: 'Admin login', path: '/admin', expectedStatus: 200, contains: ['后台登录'] },
@@ -34,8 +39,10 @@ async function runTests() {
         throw new Error('Smoke tests must not request tracking routes.');
       }
       const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(20000) });
-      
+
       const statusMatch = res.status === test.expectedStatus;
+      const locationHeader = res.headers.get('location') || '';
+      const locationMatch = !test.expectedLocation || locationHeader === test.expectedLocation || locationHeader.endsWith(test.expectedLocation);
       let body = '';
 
       if (test.contains || test.notContains || test.linkPaths) {
@@ -57,12 +64,13 @@ async function runTests() {
         });
       const missingLinks = (test.linkPaths ?? []).filter((path) => !linkPaths.includes(path));
 
-      if (statusMatch && contentMatch && absenceMatch && missingLinks.length === 0) {
+      if (statusMatch && locationMatch && contentMatch && absenceMatch && missingLinks.length === 0) {
         console.log(`✅ [PASS] ${test.name} (${test.path}, Status: ${res.status})`);
       } else {
         failed = true;
         console.error(`❌ [FAIL] ${test.name} (${test.path})`);
         if (!statusMatch) console.error(`   Expected status ${test.expectedStatus}, got ${res.status}`);
+        if (!locationMatch) console.error(`   Expected location "${test.expectedLocation}", got "${locationHeader}"`);
         for (const text of missingExpected) {
           console.error(`   Body did not contain: "${text}"`);
         }

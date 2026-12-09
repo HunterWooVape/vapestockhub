@@ -1,9 +1,9 @@
-import { getTrackedContactHref } from '@/lib/site'
+import { getTrackedContactHref, type TrackedSourcePageType } from '@/lib/site'
 import { ArrowUpRight } from 'lucide-react'
 import { FaTelegramPlane, FaWhatsapp } from 'react-icons/fa'
 
 type ContactButtonsProps = {
-  sourcePageType: 'inventory' | 'market' | 'brand' | 'price' | 'home' | 'contact' | 'blog'
+  sourcePageType: TrackedSourcePageType
   sourcePageSlug: string
   itemSlug?: string
   primaryLabel?: string

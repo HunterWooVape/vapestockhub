@@ -1,10 +1,8 @@
 import { getPublicInventory } from '@/lib/public-inventory'
 import InventoryCollection from '@/components/inventory/InventoryCollection'
 import { Metadata } from 'next'
-import { TAXONOMY_INDEX_THRESHOLDS } from '@/lib/seo'
 import { siteConfig } from '@/lib/site'
 import {
-  buildFeaturedMarketFacetsFromInventory,
   inventoryTargetsFeaturedMarket,
   resolveFeaturedMarketLabelBySlug,
 } from '@/lib/inventory-markets'
@@ -28,17 +26,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     }
   }
 
-  const matchedCount = buildFeaturedMarketFacetsFromInventory(marketOptions ?? [])
-    .find((market) => market.slug === resolvedParams.slug)?.count ?? 0
-  
   return {
-    title: `Wholesale Vape Stock for ${marketName} Buyers | VapeStockHub`,
-    description: `Browse wholesale vape inventory for ${marketName} buyers. Review available and past lots by brand, MOQ and warehouse, or request matching stock.`,
+    title: `Wholesale Disposable Vapes for ${marketName} Buyers | VapeStockHub`,
+    description: `Browse wholesale disposable vapes for ${marketName} buyers. Check available units, MOQ, and warehouse locations.`,
     alternates: {
       canonical: `${siteConfig.url}/market/${resolvedParams.slug}`,
     },
     robots: {
-      index: matchedCount >= TAXONOMY_INDEX_THRESHOLDS.market,
+      index: false,
       follow: true,
     },
   }
@@ -58,24 +53,16 @@ export default async function MarketPage({ params }: { params: Promise<{ slug: s
 
   const marketFaqs = [
     {
-      question: `Can I source wholesale vape stock for ${marketName} through this page?`,
-      answer: `Browse available and past lots for ${marketName} buyers. For sold-out listings, ask about restock or alternatives.`,
+      question: `Can I source wholesale disposable vapes for ${marketName} here?`,
+      answer: `Browse available and sold-out listings for ${marketName} buyers, or ask about restock and wholesale alternatives.`,
     },
     {
-      question: 'Does this page only show local warehouse stock?',
-      answer: 'No. It can include local warehouse stock or globally available inventory that may fit this market route. Always confirm warehouse availability before sourcing.',
+      question: 'Does this page only show local warehouse supply?',
+      answer: 'No. Listings include regional and overseas warehouses. Always confirm warehouse availability on inquiry.',
     },
     {
-      question: `What should I compare before sending an inquiry for ${marketName}?`,
-      answer: 'Check MOQ, available quantity, warehouse location, price visibility, and whether the listing matches your target market route before contacting the supplier.',
-    },
-    {
-      question: `Can I request cheaper or clearance stock for ${marketName}?`,
-      answer: 'Yes. Include your target price range, quantity, and warehouse preference in the inquiry so matching budget or clearance stock can be checked.',
-    },
-    {
-      question: `Do you guarantee compliance or import clearance for ${marketName}?`,
-      answer: 'No. VapeStockHub organizes inventory discovery and inquiry routing only. Buyers and suppliers must independently confirm local rules, import requirements, and commercial terms.',
+      question: `Do you guarantee import clearance for ${marketName}?`,
+      answer: 'No. Buyers and suppliers must independently confirm local rules, import requirements, and commercial terms.',
     },
   ]
 
@@ -87,14 +74,14 @@ export default async function MarketPage({ params }: { params: Promise<{ slug: s
     <main className="mx-auto flex min-h-screen w-full max-w-[1160px] flex-col gap-8 px-4 py-10 sm:px-6 lg:px-8">
       <div className="rounded-2xl border border-border bg-surface/40 p-6 text-left sm:p-8">
         <h1 className="text-3xl font-semibold tracking-tight md:text-4xl text-foreground mb-4">
-          Wholesale Vape Stock for <span className="text-teal-DEFAULT">{marketName}</span> Buyers
+          Wholesale Disposable Vapes for <span className="text-teal-DEFAULT">{marketName}</span>
         </h1>
         <p className="max-w-2xl text-base leading-7 text-muted">
-          Wholesale inventory for {marketName} buyers, including local and overseas warehouse lots. Confirm availability and destination requirements by inquiry.
+          Wholesale listings across local and overseas warehouses. Confirm live availability and destination requirements on inquiry.
         </p>
       </div>
 
-      <InventoryCollection items={items} sourcePageType="market" sourcePageSlug={resolvedParams.slug} sourcingContext={`wholesale vape stock for ${marketName}`} />
+      <InventoryCollection items={items} sourcePageType="market" sourcePageSlug={resolvedParams.slug} sourcingContext={`wholesale disposable vapes for ${marketName}`} />
 
       <section className="border-t border-border pt-8">
         <div className="mb-8">

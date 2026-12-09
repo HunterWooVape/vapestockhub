@@ -1,7 +1,7 @@
 import LiveStockBoard from '@/components/inventory/LiveStockBoard'
 import type { PublicInventoryRecord } from '@/lib/inventory'
 import { sortInventoryByAvailability } from '@/lib/inventory-lifecycle'
-import { getTrackedContactHref } from '@/lib/site'
+import { getTrackedContactHref, type TrackedSourcePageType } from '@/lib/site'
 
 export default function InventoryCollection({
   items,
@@ -10,12 +10,12 @@ export default function InventoryCollection({
   sourcingContext,
 }: {
   items: PublicInventoryRecord[]
-  sourcePageType: 'brand' | 'market' | 'price'
+  sourcePageType: TrackedSourcePageType
   sourcePageSlug: string
   sourcingContext: string
 }) {
   const ordered = sortInventoryByAvailability(items)
-  const message = `Hi VapeStockHub, I'm sourcing ${sourcingContext}. Please confirm available stock, pricing, MOQ and warehouse options.`
+  const message = `Hi VapeStockHub, I'm sourcing ${sourcingContext}. Please confirm available quantity, pricing, MOQ and warehouse options.`
 
   const telegramHref = getTrackedContactHref({
     channel: 'telegram',

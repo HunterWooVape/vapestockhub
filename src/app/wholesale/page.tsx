@@ -9,9 +9,16 @@ import {
 } from '@/lib/inventory'
 import { inventoryAvailabilityRank, isAvailableStock, isStockOnRequest } from '@/lib/inventory-lifecycle'
 import { getPublicInventory } from '@/lib/public-inventory'
-import { getTrackedContactHref, siteConfig } from '@/lib/site'
+import {
+  BRAND_BASE_PATH,
+  CLEARANCE_PATH,
+  getTrackedContactHref,
+  getWholesaleUrl,
+  PRICE_BASE_PATH,
+  WHOLESALE_BASE_PATH,
+} from '@/lib/site'
 
-type InventorySearchParams = {
+type WholesaleSearchParams = {
   [key: string]: string | string[] | undefined
 }
 
@@ -23,7 +30,7 @@ function normalizeSearchQuery(value: string | string[] | undefined) {
   return getSingleParam(value)?.trim().replace(/\s+/g, ' ').slice(0, 80) ?? ''
 }
 
-function buildInventoryHref({
+function buildWholesaleHref({
   q,
   brand,
   warehouse,
@@ -42,10 +49,10 @@ function buildInventoryHref({
   if (sort && sort !== 'newest') searchParams.set('sort', sort)
 
   const query = searchParams.toString()
-  return query ? `/inventory?${query}` : '/inventory'
+  return query ? `${WHOLESALE_BASE_PATH}?${query}` : WHOLESALE_BASE_PATH
 }
 
-function inventoryMatchesSearchQuery(item: InventoryRecord, searchQuery: string) {
+function matchesSearchQuery(item: InventoryRecord, searchQuery: string) {
   if (!searchQuery) return true
 
   const queryTokens = searchQuery
@@ -134,7 +141,7 @@ function FacetList({
 export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: Promise<InventorySearchParams>
+  searchParams: Promise<WholesaleSearchParams>
 }): Promise<Metadata> {
   const params = await searchParams
   const hasQueryModifiers = Boolean(
@@ -149,9 +156,9 @@ export async function generateMetadata({
   return {
     title: 'Wholesale Disposable Vapes in Bulk | VapeStockHub',
     description:
-      'Live B2B clearance inventory board for wholesale disposable vapes. Filter active lots by warehouse, brand, and price band, or switch to Stock Sheet view.',
+      'Browse wholesale disposable vapes by warehouse, brand, and price range. Compare units ready, MOQ, and flavors, or inquire on Telegram and WhatsApp.',
     alternates: {
-      canonical: `${siteConfig.url}/inventory`,
+      canonical: getWholesaleUrl(),
     },
     robots: {
       index: !hasQueryModifiers,
@@ -160,33 +167,33 @@ export async function generateMetadata({
   }
 }
 
-export default async function InventoryPage({
+export default async function WholesalePage({
   searchParams,
 }: {
-  searchParams: Promise<InventorySearchParams>
+  searchParams: Promise<WholesaleSearchParams>
 }) {
   const params = await searchParams
-  const facetOptions = await getPublicInventory()
+  const allItems = await getPublicInventory()
 
   const searchQuery = normalizeSearchQuery(params.q)
   const brandSlug = getSingleParam(params.brand)
   const warehouseSlug = getSingleParam(params.warehouse)
   const sort = getSingleParam(params.sort)
 
-  const availableBrands = buildInventoryFacets((facetOptions ?? []).map((item) => item.brand))
-  const availableWarehouses = buildInventoryFacets((facetOptions ?? []).map((item) => item.warehouse_location))
+  const availableBrands = buildInventoryFacets((allItems ?? []).map((item) => item.brand))
+  const availableWarehouses = buildInventoryFacets((allItems ?? []).map((item) => item.warehouse_location))
 
   const brand = brandSlug
-    ? resolveFacetLabelBySlug((facetOptions ?? []).map((item) => item.brand), brandSlug) ?? undefined
+    ? resolveFacetLabelBySlug((allItems ?? []).map((item) => item.brand), brandSlug) ?? undefined
     : undefined
   const warehouse = warehouseSlug
-    ? resolveFacetLabelBySlug((facetOptions ?? []).map((item) => item.warehouse_location), warehouseSlug) ?? undefined
+    ? resolveFacetLabelBySlug((allItems ?? []).map((item) => item.warehouse_location), warehouseSlug) ?? undefined
     : undefined
 
-  const filteredItems = facetOptions
+  const filteredItems = allItems
     .filter((item) => !brandSlug || (brand && item.brand === brand))
     .filter((item) => !warehouseSlug || (warehouse && item.warehouse_location === warehouse))
-    .filter((item) => inventoryMatchesSearchQuery(item, searchQuery))
+    .filter((item) => matchesSearchQuery(item, searchQuery))
     .sort((left, right) => {
       const statusOrder = inventoryAvailabilityRank(left) - inventoryAvailabilityRank(right)
       if (statusOrder) return statusOrder
@@ -204,39 +211,35 @@ export default async function InventoryPage({
   const onRequestCount = filteredItems.filter(isStockOnRequest).length
   const hasUrlFilters = Boolean(searchQuery || brand || warehouse)
 
-  // If the user explicitly searched/filtered and only sold-out matches exist, open Past Deals directly so they see their result immediately.
   const defaultTab =
     hasUrlFilters && availableCount === 0 && onRequestCount === 0 && filteredItems.length > 0
       ? 'sold'
       : undefined
 
-  const newestHref = buildInventoryHref({ q: searchQuery, brand: brandSlug, warehouse: warehouseSlug })
-  const priceAscHref = buildInventoryHref({ q: searchQuery, brand: brandSlug, warehouse: warehouseSlug, sort: 'price_asc' })
-  const clearFiltersHref = '/inventory'
-  const clearBrandHref = buildInventoryHref({ q: searchQuery, warehouse: warehouseSlug, sort })
-  const clearWarehouseHref = buildInventoryHref({ q: searchQuery, brand: brandSlug, sort })
-  const clearSearchHref = buildInventoryHref({ brand: brandSlug, warehouse: warehouseSlug, sort })
+  const newestHref = buildWholesaleHref({ q: searchQuery, brand: brandSlug, warehouse: warehouseSlug })
+  const priceAscHref = buildWholesaleHref({ q: searchQuery, brand: brandSlug, warehouse: warehouseSlug, sort: 'price_asc' })
+  const clearFiltersHref = WHOLESALE_BASE_PATH
+  const clearBrandHref = buildWholesaleHref({ q: searchQuery, warehouse: warehouseSlug, sort })
+  const clearWarehouseHref = buildWholesaleHref({ q: searchQuery, brand: brandSlug, sort })
+  const clearSearchHref = buildWholesaleHref({ brand: brandSlug, warehouse: warehouseSlug, sort })
 
-  const inquiryContext = `Hi VapeStockHub, I'm sourcing wholesale vape clearance stock${brand ? ` from ${brand}` : ''}${warehouse ? ` in ${warehouse}` : ''}${searchQuery ? ` matching "${searchQuery}"` : ''}. Please confirm available options, quantity, MOQ and pricing.`
+  const inquiryContext = `Hi VapeStockHub, I'm sourcing wholesale disposable vapes${brand ? ` from ${brand}` : ''}${warehouse ? ` in ${warehouse}` : ''}${searchQuery ? ` matching "${searchQuery}"` : ''}. Please confirm available quantity, MOQ and pricing.`
   const telegramHref = getTrackedContactHref({
     channel: 'telegram',
-    sourcePageType: 'inventory',
+    sourcePageType: 'wholesale',
     sourcePageSlug: 'index',
     message: inquiryContext,
   })
   const whatsappHref = getTrackedContactHref({
     channel: 'whatsapp',
-    sourcePageType: 'inventory',
+    sourcePageType: 'wholesale',
     sourcePageSlug: 'index',
     message: inquiryContext,
   })
 
   const filterContent = (
     <div>
-      <h2 className="mb-2 text-lg font-bold">Filters</h2>
-      <p className="mb-5 text-xs leading-5 text-muted">
-        Narrow clearance lots by warehouse hub or brand.
-      </p>
+      <h2 className="mb-4 text-lg font-bold">Filters</h2>
 
       {(searchQuery || brand || warehouse) && (
         <div className="mb-5 flex flex-wrap gap-2">
@@ -269,37 +272,52 @@ export default async function InventoryPage({
           title="Warehouses"
           items={availableWarehouses}
           activeSlug={warehouseSlug}
-          buildHref={(slug) => buildInventoryHref({ q: searchQuery, brand: brandSlug, warehouse: slug, sort })}
-          emptyLabel="No warehouse locations available yet."
+          buildHref={(slug) => buildWholesaleHref({ q: searchQuery, brand: brandSlug, warehouse: slug, sort })}
+          emptyLabel="No warehouses listed."
         />
 
         <FacetList
           title="Brands"
           items={availableBrands}
           activeSlug={brandSlug}
-          buildHref={(slug) => buildInventoryHref({ q: searchQuery, brand: slug, warehouse: warehouseSlug, sort })}
-          emptyLabel="No brands available yet."
+          buildHref={(slug) => buildWholesaleHref({ q: searchQuery, brand: slug, warehouse: warehouseSlug, sort })}
+          emptyLabel="No brands listed."
         />
 
         <div className="border-t border-border pt-5">
-          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">Price Bands</h3>
+          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">Price &amp; Clearance</h3>
           <ul className="space-y-2 text-sm">
             <li>
-              <Link href="/price/under-3" className="font-semibold text-rose-300 hover:text-rose-200">
-                🔥 Under $3.00 Clearance
+              <Link href={CLEARANCE_PATH} className="font-semibold text-rose-300 hover:text-rose-200">
+                Clearance Vapes
               </Link>
             </li>
             <li>
-              <Link href="/price/3-to-5" className="text-foreground/85 hover:text-teal-DEFAULT">
+              <Link href={`${PRICE_BASE_PATH}/under-3`} className="text-foreground/85 hover:text-teal-DEFAULT">
+                Under $3.00
+              </Link>
+            </li>
+            <li>
+              <Link href={`${PRICE_BASE_PATH}/3-to-5`} className="text-foreground/85 hover:text-teal-DEFAULT">
                 $3.00 – $5.00
               </Link>
             </li>
             <li>
-              <Link href="/price/5-to-8" className="text-foreground/85 hover:text-teal-DEFAULT">
+              <Link href={`${PRICE_BASE_PATH}/5-to-8`} className="text-foreground/85 hover:text-teal-DEFAULT">
                 $5.00 – $8.00
               </Link>
             </li>
+            <li>
+              <Link href={`${PRICE_BASE_PATH}/over-8`} className="text-foreground/85 hover:text-teal-DEFAULT">
+                Over $8.00
+              </Link>
+            </li>
           </ul>
+          <div className="mt-4 pt-3 border-t border-border/70">
+            <Link href={BRAND_BASE_PATH} className="text-xs font-medium text-teal-DEFAULT hover:text-teal-hover">
+              All wholesale brands →
+            </Link>
+          </div>
         </div>
       </div>
     </div>
@@ -312,14 +330,8 @@ export default async function InventoryPage({
       <div className="min-w-0 flex-1">
         <div className="mb-6 border-b border-border pb-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Wholesale Disposable Vapes in Bulk</h1>
-              <p className="mt-2 max-w-3xl text-sm text-muted">
-                Live clearance and closeout lots by warehouse, brand, and price mode. Switch between Cards and B2B Stock Sheet anytime.
-              </p>
-            </div>
+            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Wholesale Disposable Vapes in Bulk</h1>
             <div className="flex items-center gap-2">
-              <span className="text-xs text-muted">Sort:</span>
               <Link
                 href={newestHref}
                 className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
@@ -345,25 +357,25 @@ export default async function InventoryPage({
         </div>
 
         <details className="mb-5 rounded-xl border border-border bg-surface lg:hidden">
-          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Filters (Warehouse / Brand / Price)</summary>
+          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Filters</summary>
           <div className="border-t border-border p-4">{filterContent}</div>
         </details>
 
         {/* Search Bar */}
         <div className="mb-6 rounded-2xl border border-border bg-surface p-4">
-          <form action="/inventory" method="get" className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <form action={WHOLESALE_BASE_PATH} method="get" className="flex flex-col gap-3 sm:flex-row sm:items-center">
             {brandSlug ? <input type="hidden" name="brand" value={brandSlug} /> : null}
             {warehouseSlug ? <input type="hidden" name="warehouse" value={warehouseSlug} /> : null}
             {sort && sort !== 'newest' ? <input type="hidden" name="sort" value={sort} /> : null}
             <div className="flex-1">
-              <label htmlFor="inventory-search" className="sr-only">
-                Search wholesale stock
+              <label htmlFor="wholesale-search" className="sr-only">
+                Search wholesale disposable vapes
               </label>
               <input
-                id="inventory-search"
+                id="wholesale-search"
                 name="q"
                 defaultValue={searchQuery}
-                placeholder="Search by brand, model, flavor, or warehouse (e.g. Lost Angel, USA, Mint)..."
+                placeholder="Search brand, model, flavor, or warehouse..."
                 className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted focus:border-teal-DEFAULT"
               />
             </div>
@@ -386,7 +398,6 @@ export default async function InventoryPage({
           </form>
         </div>
 
-        {/* Live Clearance Stock Board */}
         <LiveStockBoard
           items={filteredItems}
           telegramHref={telegramHref}
@@ -396,29 +407,24 @@ export default async function InventoryPage({
         />
 
         <section className="mt-14 border-t border-border pt-10">
-          <div className="mb-6">
-            <h2 className="text-xl font-bold">Wholesale Clearance FAQ</h2>
-            <p className="mt-1.5 max-w-3xl text-sm text-muted">
-              Key questions from B2B buyers reviewing bulk disposable vape clearance lots before locking stock.
-            </p>
-          </div>
+          <h2 className="mb-6 text-xl font-bold">Wholesale Disposable Vapes FAQ</h2>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div className="rounded-xl border border-border bg-surface p-5">
-              <h3 className="mb-1.5 text-base font-bold">What is the MOQ for wholesale clearance lots?</h3>
+              <h3 className="mb-1.5 text-base font-bold">What is the MOQ for bulk disposable vapes?</h3>
               <p className="text-xs leading-6 text-muted">
-                MOQ varies by lot. Some closeout deals allow partial orders starting at 300–500 pcs, while deeply discounted direct lots favor larger takeovers.
+                MOQ varies by product and warehouse. Many wholesale lines start around 300–500 pcs, while deeper clearance discounts apply to larger volume orders.
               </p>
             </div>
             <div className="rounded-xl border border-border bg-surface p-5">
-              <h3 className="mb-1.5 text-base font-bold">Can I find cheap disposable vapes under $3 here?</h3>
+              <h3 className="mb-1.5 text-base font-bold">Where can I find cheap disposable vapes under $3?</h3>
               <p className="text-xs leading-6 text-muted">
-                Yes. Use the <Link href="/price/under-3" className="text-teal-DEFAULT hover:text-teal-hover">Under $3 clearance price band</Link> or quick filter pill to screen low-cost wholesale lots immediately.
+                Open the <Link href={CLEARANCE_PATH} className="text-teal-DEFAULT hover:text-teal-hover">Clearance Disposable Vapes</Link> page or the <Link href={`${PRICE_BASE_PATH}/under-3`} className="text-teal-DEFAULT hover:text-teal-hover">Under $3 price range</Link>.
               </p>
             </div>
             <div className="rounded-xl border border-border bg-surface p-5">
-              <h3 className="mb-1.5 text-base font-bold">How do I lock fast-moving stock?</h3>
+              <h3 className="mb-1.5 text-base font-bold">How do I confirm live availability and shipping?</h3>
               <p className="text-xs leading-6 text-muted">
-                Open any lot and click Telegram or WhatsApp with your target quantity and flavor split to confirm remaining units and dispatch terms.
+                Open any product page and message Telegram or WhatsApp with your target quantity, flavor split, and destination warehouse.
               </p>
             </div>
           </div>

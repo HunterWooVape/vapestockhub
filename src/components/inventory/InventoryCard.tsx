@@ -11,6 +11,7 @@ import {
 } from '@/lib/inventory'
 import { hasPublicPrice, isSoldOut, isStockOnRequest, needsAvailabilityConfirmation } from '@/lib/inventory-lifecycle'
 import { publicMoq } from '@/lib/inventory-public-fields'
+import { getWholesalePath } from '@/lib/site'
 
 export interface InventoryItem {
   id: string
@@ -42,13 +43,13 @@ export interface InventoryItem {
 }
 
 function getFreshnessBadge(item: InventoryItem, soldOut: boolean, onRequest: boolean): string | null {
-  if (soldOut) return 'Cleared'
+  if (soldOut) return null
   const dateSource = item.last_verified_at || item.created_at
-  if (!dateSource) return onRequest ? 'Fresh source' : null
+  if (!dateSource) return onRequest ? 'New' : null
   const parsed = Date.parse(dateSource)
   if (Number.isNaN(parsed)) return null
   const diffDays = Math.floor((Date.now() - parsed) / 86_400_000)
-  if (diffDays <= 0) return 'Confirmed today'
+  if (diffDays <= 0) return 'Today'
   if (diffDays === 1) return '1d ago'
   if (diffDays <= 7) return `${diffDays}d ago`
   return null
@@ -87,48 +88,26 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
   const flavorPreview = buildFlavorPreview(item.flavor)
   const freshness = getFreshnessBadge(item, soldOut, onRequest)
   const stockLabel = soldOut ? 'Sold out' : `${(item.quantity ?? 0).toLocaleString('en-US')} pcs`
+  const detailHref = getWholesalePath(item.slug)
 
-  const badges = (
-    <>
-      {soldOut ? (
-        <span className="rounded-md border border-white/15 bg-background/95 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase text-muted">
-          Sold out
-        </span>
-      ) : onRequest ? (
-        <>
-          {item.is_urgent_clearance && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/45 bg-rose-500/20 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase text-rose-200 backdrop-blur-sm">
-              <Zap className="size-3" aria-hidden="true" />
-              Urgent Clearance
-            </span>
-          )}
-          <span className="rounded-md border border-sky-400/35 bg-background/95 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase text-sky-300">
-            Availability on Request
-          </span>
-        </>
-      ) : (
-        <>
-          {item.is_urgent_clearance && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/45 bg-rose-500/20 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase text-rose-200 backdrop-blur-sm">
-              <Zap className="size-3" aria-hidden="true" />
-              Urgent Clearance
-            </span>
-          )}
-          {isDirectControlled && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-400/15 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase text-amber-200 backdrop-blur-sm">
-              <Lock className="size-3" aria-hidden="true" />
-              Direct Lot
-            </span>
-          )}
-          {!item.is_urgent_clearance && !isDirectControlled && (
-            <span className="rounded-md border border-teal-DEFAULT/35 bg-background/95 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase text-teal-DEFAULT">
-              {reconfirm ? 'Recheck Stock' : item.is_featured ? 'Priority Lot' : 'Live Stock'}
-            </span>
-          )}
-        </>
-      )}
-    </>
-  )
+  const badge = soldOut ? (
+    <span className="rounded-md border border-white/15 bg-background/95 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase text-muted">
+      Sold out
+    </span>
+  ) : item.is_urgent_clearance ? (
+    <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/45 bg-rose-500/20 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase text-rose-200 backdrop-blur-sm">
+      <Zap className="size-3" aria-hidden="true" />
+      Clearance
+    </span>
+  ) : onRequest ? (
+    <span className="rounded-md border border-sky-400/35 bg-background/95 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase text-sky-300">
+      On Request
+    </span>
+  ) : reconfirm ? (
+    <span className="rounded-md border border-amber-400/35 bg-background/95 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase text-amber-200">
+      Recheck
+    </span>
+  ) : null
 
   if (layout === 'row') {
     const rowAccent = item.is_urgent_clearance && !soldOut
@@ -144,10 +123,9 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
         className={`group overflow-hidden rounded-2xl border border-border border-l-[3px] bg-surface transition-all hover:bg-surface/90 focus-within:ring-2 focus-within:ring-teal-DEFAULT motion-reduce:transition-none ${rowAccent}`}
       >
         <Link
-          href={`/inventory/${item.slug}`}
+          href={detailHref}
           className="grid h-full grid-cols-1 outline-none md:grid-cols-[220px_minmax(0,1fr)_225px]"
         >
-          {/* Option A Large Product Image Panel */}
           <div
             className={`relative flex items-center justify-center overflow-hidden border-b border-border bg-[#0B111A] md:min-h-[220px] md:border-b-0 md:border-r ${
               studioImage ? 'aspect-square md:aspect-auto' : 'min-h-[190px] p-4'
@@ -170,11 +148,10 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
             )}
           </div>
 
-          {/* Center Information Density Column */}
           <div className="flex min-w-0 flex-col justify-center gap-2.5 px-5 py-5 sm:px-6">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-teal-DEFAULT">{item.brand}</span>
-              <span className="flex flex-wrap gap-1.5">{badges}</span>
+              {badge}
             </div>
 
             <h3 className="line-clamp-2 text-xl font-bold leading-snug tracking-tight text-foreground group-hover:text-teal-DEFAULT sm:text-[22px]">
@@ -184,7 +161,7 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-foreground/85 tabular-nums">
               {!onRequest && (
                 <span className="font-semibold">
-                  {soldOut ? 'Sold out' : `${(item.quantity ?? 0).toLocaleString('en-US')} pcs ready`}
+                  {soldOut ? 'Sold out' : `${(item.quantity ?? 0).toLocaleString('en-US')} pcs`}
                 </span>
               )}
               <span className="inline-flex items-center gap-1 text-muted">
@@ -196,22 +173,21 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
 
             {flavorPreview && (
               <p className="line-clamp-1 text-xs text-muted">
-                {onRequest ? 'Reference flavors: ' : 'Flavors: '}{flavorPreview}
+                {onRequest ? 'Ref. flavors: ' : 'Flavors: '}{flavorPreview}
               </p>
             )}
           </div>
 
-          {/* Right Dual-Mode Price / Controlled Lot Action Column */}
           <div className="flex flex-row items-center justify-between gap-4 border-t border-border bg-[#080C11]/70 px-5 py-4 md:flex-col md:items-stretch md:justify-center md:border-l md:border-t-0 md:px-5 md:py-5">
             {onRequest ? (
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted">Stock Status</p>
-                <p className="mt-1 text-base font-bold text-sky-300">Confirm Live Sheet</p>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted">Availability</p>
+                <p className="mt-1 text-base font-bold text-sky-300">On Request</p>
               </div>
             ) : publicPrice ? (
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-muted">
-                  {soldOut ? 'Previous Price' : 'Clearance Unit Price'}
+                  {soldOut ? 'Previous Price' : 'Unit Price'}
                 </p>
                 <p className={`mt-1 text-3xl font-extrabold leading-none tabular-nums ${soldOut ? 'text-muted' : 'text-teal-DEFAULT'}`}>
                   ${item.price!.toFixed(2)}
@@ -222,18 +198,19 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
               </div>
             ) : (
               <div className="rounded-xl border border-amber-400/35 bg-amber-400/10 px-3 py-2.5">
-                <p className="text-[10px] font-extrabold tracking-wider uppercase text-amber-300">
-                  Direct Lot · Inquiry Price
+                <p className="inline-flex items-center gap-1 text-[10px] font-extrabold tracking-wider uppercase text-amber-300">
+                  <Lock className="size-3" aria-hidden="true" />
+                  Inquiry Price
                 </p>
                 <p className="mt-1 text-lg font-extrabold tabular-nums text-foreground">
                   {stockLabel}
                 </p>
-                <p className="mt-0.5 text-[11px] text-foreground/75">Volume tiers on TG / WA</p>
+                {moq && <p className="mt-0.5 text-[11px] tabular-nums text-foreground/75">MOQ: {moq.toLocaleString('en-US')} pcs</p>}
               </div>
             )}
 
             <span className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-DEFAULT px-4 py-2.5 text-xs font-bold text-background transition-colors group-hover:bg-teal-hover">
-              {soldOut ? 'View Alternatives' : onRequest ? 'Request Stock' : 'Lock Stock'}
+              {soldOut ? 'Alternatives' : onRequest ? 'Inquire' : 'View'}
               <ArrowUpRight className="size-4" aria-hidden="true" />
             </span>
           </div>
@@ -242,7 +219,6 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
     )
   }
 
-  // Grid Card Layout (Dual-Mode Clearance Anchor, No Market)
   return (
     <article
       data-card-layout="grid"
@@ -255,7 +231,7 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
             : 'border-border hover:border-teal-DEFAULT/60'
       }`}
     >
-      <Link href={`/inventory/${item.slug}`} className="flex h-full flex-col outline-none">
+      <Link href={detailHref} className="flex h-full flex-col outline-none">
         <div className="relative aspect-square w-full overflow-hidden border-b border-border bg-[#0B111A]">
           <Image
             unoptimized
@@ -267,7 +243,7 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
               studioImage ? 'object-cover' : 'object-contain p-3'
             } transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100`}
           />
-          <div className="absolute left-3 top-3 flex flex-wrap items-start gap-1.5">{badges}</div>
+          {badge && <div className="absolute left-3 top-3 flex flex-wrap items-start gap-1.5">{badge}</div>}
           {freshness && (
             <span className="absolute right-3 top-3 rounded-md border border-white/10 bg-background/90 px-2 py-0.5 text-[10px] font-semibold text-foreground/85">
               {freshness}
@@ -304,18 +280,18 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
             {onRequest ? (
               <>
                 <div>
-                  <p className="text-[10px] uppercase tracking-wider text-muted">Stock Status</p>
-                  <p className="mt-0.5 text-sm font-bold text-sky-300">Confirm Live Sheet</p>
+                  <p className="text-[10px] uppercase tracking-wider text-muted">Availability</p>
+                  <p className="mt-0.5 text-sm font-bold text-sky-300">On Request</p>
                 </div>
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-teal-DEFAULT">
-                  Request <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                  Inquire <ArrowUpRight className="size-3.5" aria-hidden="true" />
                 </span>
               </>
             ) : soldOut ? (
               <>
                 <div>
-                  <p className="text-[10px] uppercase tracking-wider text-muted">Archive Status</p>
-                  <p className="mt-0.5 text-sm font-semibold text-muted">Lot Cleared</p>
+                  <p className="text-[10px] uppercase tracking-wider text-muted">Status</p>
+                  <p className="mt-0.5 text-sm font-semibold text-muted">Sold out</p>
                 </div>
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-teal-DEFAULT">
                   Alternatives <ArrowUpRight className="size-3.5" aria-hidden="true" />
@@ -324,7 +300,7 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
             ) : publicPrice ? (
               <>
                 <div className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-wider text-muted">Clearance Price</p>
+                  <p className="text-[10px] uppercase tracking-wider text-muted">Unit Price</p>
                   <p className="mt-0.5 text-2xl font-extrabold leading-none tabular-nums text-teal-DEFAULT">
                     ${item.price!.toFixed(2)}
                   </p>
@@ -338,11 +314,13 @@ export default function InventoryCard({ item, layout = 'grid' }: { item: Invento
             ) : (
               <>
                 <div className="rounded-lg border border-amber-400/35 bg-amber-400/10 px-2.5 py-1.5">
-                  <p className="text-[10px] font-extrabold tracking-wider uppercase text-amber-300">Direct Lot</p>
-                  <p className="text-[11px] font-medium text-foreground/85">Inquiry Price</p>
+                  <p className="inline-flex items-center gap-1 text-[10px] font-extrabold tracking-wider uppercase text-amber-300">
+                    <Lock className="size-3" aria-hidden="true" />
+                    Inquiry Price
+                  </p>
                 </div>
                 <div className="shrink-0 text-right tabular-nums">
-                  <p className="text-[10px] uppercase tracking-wider text-muted">Ready Stock</p>
+                  <p className="text-[10px] uppercase tracking-wider text-muted">Available</p>
                   <p className="mt-0.5 text-base font-extrabold text-amber-200">{stockLabel}</p>
                 </div>
               </>

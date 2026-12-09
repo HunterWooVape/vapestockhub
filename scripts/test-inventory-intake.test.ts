@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { buildIntakeDraftPayload, generateChannelBroadcasts } from '../src/lib/inventory-intake'
+import { buildIntakeDraftPayload, generateChannelBroadcasts, resolvePublicBroadcastSiteUrl } from '../src/lib/inventory-intake'
 
 test('detailed intake merges exact duplicate rows, sums quantity, and flags supplier total mismatch', () => {
   const result = buildIntakeDraftPayload({
@@ -70,7 +70,7 @@ test('controlled inquiry-only lot never leaks hidden price or hidden MOQ into br
   assert.doesNotMatch(broadcasts.telegram, /3\.10/)
   assert.doesNotMatch(broadcasts.whatsapp, /3\.10/)
   assert.doesNotMatch(broadcasts.telegram, /1,000/)
-  assert.match(broadcasts.telegram, /Direct Lot · Price on Inquiry/)
+  assert.match(broadcasts.telegram, /Direct Inquiry Price/)
 })
 
 test('on_request intake permits null quantity, preserves reference flavors, and enforces model_name before publish', () => {
@@ -122,7 +122,20 @@ test('status injection is forced to draft, on_request strips price/MOQ, and loca
   assert.ok(injected.warnings.some((w) => w.includes('on_request')))
 
   const broadcasts = generateChannelBroadcasts(injected.payload, injected.payload.slug, 'http://localhost:3000/')
-  assert.equal(broadcasts.listingUrl, `https://www.vapestockhub.com/inventory/${injected.payload.slug}`)
+  assert.equal(broadcasts.listingUrl, `https://www.vapestockhub.com/wholesale/${injected.payload.slug}`)
   assert.doesNotMatch(broadcasts.telegram, /localhost|127\.0\.0\.1|8\.88|777/)
   assert.doesNotMatch(broadcasts.whatsapp, /localhost|127\.0\.0\.1|8\.88|777/)
+})
+
+test('resolvePublicBroadcastSiteUrl normalizes valid HTTPS URLs and falls back on loopback or unsafe protocols', () => {
+  assert.equal(resolvePublicBroadcastSiteUrl('https://www.vapestockhub.com/'), 'https://www.vapestockhub.com')
+  assert.equal(resolvePublicBroadcastSiteUrl(''), 'https://www.vapestockhub.com')
+  assert.equal(resolvePublicBroadcastSiteUrl('http://localhost:3000/'), 'https://www.vapestockhub.com')
+  assert.equal(resolvePublicBroadcastSiteUrl('https://localhost:3000/'), 'https://www.vapestockhub.com')
+  assert.equal(resolvePublicBroadcastSiteUrl('http://127.0.0.1:8080'), 'https://www.vapestockhub.com')
+  assert.equal(resolvePublicBroadcastSiteUrl('http://[::1]:3000'), 'https://www.vapestockhub.com')
+  assert.equal(resolvePublicBroadcastSiteUrl('http://0.0.0.0:3000'), 'https://www.vapestockhub.com')
+  assert.equal(resolvePublicBroadcastSiteUrl('ftp://www.vapestockhub.com'), 'https://www.vapestockhub.com')
+  assert.equal(resolvePublicBroadcastSiteUrl('javascript:alert(1)'), 'https://www.vapestockhub.com')
+  assert.equal(resolvePublicBroadcastSiteUrl('not-a-valid-url'), 'https://www.vapestockhub.com')
 })

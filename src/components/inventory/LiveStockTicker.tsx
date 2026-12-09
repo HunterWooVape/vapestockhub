@@ -2,6 +2,7 @@ import Link from 'next/link'
 
 import type { PublicInventoryRecord } from '@/lib/inventory'
 import { hasPublicPrice, isAvailableStock, isSoldOut, isStockOnRequest } from '@/lib/inventory-lifecycle'
+import { getWholesalePath } from '@/lib/site'
 
 type TickerEntry = {
   id: string
@@ -33,7 +34,7 @@ function buildTickerEntries(items: PublicInventoryRecord[]): TickerEntry[] {
   for (const item of active) {
     const publicPrice = hasPublicPrice(item)
     const isUrgent = Boolean(item.is_urgent_clearance)
-    const pillLabel = isUrgent ? 'URGENT DROP' : publicPrice ? 'LIVE STOCK' : 'DIRECT LOT'
+    const pillLabel = isUrgent ? 'CLEARANCE' : publicPrice ? 'WHOLESALE' : 'INQUIRY'
     const pillClass = isUrgent
       ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
       : publicPrice
@@ -48,7 +49,7 @@ function buildTickerEntries(items: PublicInventoryRecord[]): TickerEntry[] {
 
     entries.push({
       id: item.id,
-      href: `/inventory/${item.slug}`,
+      href: getWholesalePath(item.slug),
       pillLabel,
       pillClass,
       title: item.title,
@@ -59,22 +60,22 @@ function buildTickerEntries(items: PublicInventoryRecord[]): TickerEntry[] {
   for (const item of onRequest) {
     entries.push({
       id: item.id,
-      href: `/inventory/${item.slug}`,
+      href: getWholesalePath(item.slug),
       pillLabel: 'ON REQUEST',
       pillClass: 'border-sky-400/35 bg-sky-400/15 text-sky-300',
       title: item.title,
-      meta: [item.warehouse_location || null, 'Confirm live sheet'].filter(Boolean).join(' · '),
+      meta: [item.warehouse_location || null, 'Confirm live'].filter(Boolean).join(' · '),
     })
   }
 
   for (const item of recentSold) {
     entries.push({
       id: item.id,
-      href: `/inventory/${item.slug}`,
-      pillLabel: 'CLEARED',
+      href: getWholesalePath(item.slug),
+      pillLabel: 'SOLD OUT',
       pillClass: 'border-white/15 bg-white/5 text-muted',
       title: item.title,
-      meta: [item.quantity ? `${item.quantity.toLocaleString('en-US')} pcs taken` : 'Sold out', item.warehouse_location || null]
+      meta: [item.quantity ? `${item.quantity.toLocaleString('en-US')} pcs` : 'Sold out', item.warehouse_location || null]
         .filter(Boolean)
         .join(' · '),
     })
@@ -103,7 +104,7 @@ export default function LiveStockTicker({ items }: { items: PublicInventoryRecor
     ))
 
   return (
-    <div aria-label="Live clearance stock updates" className="ticker-wrap w-full overflow-hidden border-b border-border bg-[#0D131D]">
+    <div aria-label="Wholesale updates" className="ticker-wrap w-full overflow-hidden border-b border-border bg-[#0D131D]">
       <div className="ticker-track py-2.5">
         <div className="inline-flex items-center gap-7 px-3">{renderGroup('a')}</div>
         <div aria-hidden="true" className="inline-flex items-center gap-7 px-3">{renderGroup('b')}</div>

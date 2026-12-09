@@ -4,6 +4,8 @@ import test from 'node:test'
 import type { PublicInventoryRecord } from '../src/lib/inventory'
 import {
   buildInventoryInquiry,
+  getClearanceItems,
+  getSoldOutAlternativesHeading,
   hasPublicPrice,
   needsAvailabilityConfirmation,
   selectPriorityClearanceItems,
@@ -144,4 +146,50 @@ test('priority clearance respects pinned on_request and detailed lots, ranks det
     selectPriorityClearanceItems([soldPinned, unpinnedOnReq]).map((i) => i.id),
     ['onreq-unpinned']
   )
+})
+
+test('clearance hub includes urgent clearance (including inquiry_only and on_request) and public < $3 live lots, excluding sold', () => {
+  const soldUrgent = { ...stock, id: 'sold-urgent', status: 'sold' as const, is_urgent_clearance: true, price: 1.5 }
+  const under3Public = { ...stock, id: 'under3', is_urgent_clearance: false, price: 2.75 }
+  const urgentInquiry = {
+    ...stock,
+    id: 'urgent-inquiry',
+    pricing_mode: 'inquiry_only' as const,
+    contact_visibility: 'contact_required' as const,
+    price: null,
+    is_urgent_clearance: true,
+  }
+  const urgentOnReq = {
+    ...stock,
+    id: 'urgent-onreq',
+    stock_mode: 'on_request' as const,
+    price: null,
+    is_urgent_clearance: true,
+  }
+  const normalOver3 = { ...stock, id: 'normal-over3', is_urgent_clearance: false, price: 3.5 }
+  const hiddenUnder3 = {
+    ...stock,
+    id: 'hidden-under3',
+    is_urgent_clearance: false,
+    contact_visibility: 'contact_required' as const,
+    price: 2.0,
+  }
+
+  assert.deepEqual(
+    getClearanceItems([soldUrgent, urgentOnReq, normalOver3, hiddenUnder3, under3Public, urgentInquiry]).map((i) => i.id),
+    ['urgent-inquiry', 'under3', 'urgent-onreq']
+  )
+})
+
+test('sold-out alternatives heading differentiates all-on_request alternatives from confirmed available alternatives', () => {
+  const activeDetailed = { ...stock, id: 'd1', status: 'active' as const, stock_mode: 'detailed' as const }
+  const activeOnReq = { ...stock, id: 'r1', status: 'active' as const, stock_mode: 'on_request' as const }
+
+  const allReqCopy = getSoldOutAlternativesHeading([activeOnReq])
+  assert.match(allReqCopy.title, /Availability on Request/i)
+  assert.ok(allReqCopy.subtitle && allReqCopy.subtitle.length > 0)
+
+  const mixedCopy = getSoldOutAlternativesHeading([activeDetailed, activeOnReq])
+  assert.equal(mixedCopy.title, 'Available Wholesale Alternatives')
+  assert.equal(mixedCopy.subtitle, null)
 })

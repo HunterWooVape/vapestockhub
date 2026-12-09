@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og'
 
-export const alt = 'VapeStockHub — Global B2B Vape Clearance & Wholesale Inventory Desk'
+export const alt = 'VapeStockHub — Wholesale Disposable Vapes & Clearance Supplier'
 export const size = {
   width: 1200,
   height: 630,
@@ -57,22 +57,22 @@ export default function OpenGraphImage() {
               letterSpacing: '0.08em',
             }}
           >
-            LIVE B2B CLEARANCE DESK
+            B2B WHOLESALE & CLEARANCE
           </span>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 960 }}>
           <div style={{ fontSize: 56, fontWeight: 800, lineHeight: 1.12, color: '#FFFFFF' }}>
-            Global Wholesale Vape Clearance & Closeout Inventory
+            Wholesale Disposable Vapes &amp; Clearance
           </div>
           <div style={{ fontSize: 26, lineHeight: 1.4, color: '#9CA3AF' }}>
-            Verified factory closeouts, under-$3 bulk lots, and direct warehouse stock sheets for B2B buyers.
+            Bulk warehouse stock, clearance deals under $3, and direct B2B supplier inquiry.
           </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 20, color: '#22C7A9' }}>
           <span>www.vapestockhub.com</span>
-          <span style={{ color: '#9CA3AF' }}>Direct Telegram & WhatsApp Sourcing Desk</span>
+          <span style={{ color: '#9CA3AF' }}>Telegram &amp; WhatsApp B2B Desk</span>
         </div>
       </div>
     ),

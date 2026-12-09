@@ -46,6 +46,7 @@ import {
   normalizeBackofficeReturnTo,
 } from '@/lib/unlock'
 import { dataEntryGuidelines, featuredMarketPresetGroups } from '@/lib/entry-standards'
+import { CLEARANCE_PATH, getWholesalePath, WHOLESALE_BASE_PATH } from '@/lib/site'
 
 export const dynamic = 'force-dynamic'
 
@@ -158,9 +159,10 @@ function revalidateSubmissionRoutes(id: string, inventoryId?: string, inventoryS
 
   if (inventorySlug) {
     revalidatePath('/')
-    revalidatePath('/inventory')
-    revalidatePath('/inventory/[slug]', 'page')
-    revalidatePath(`/inventory/${inventorySlug}`)
+    revalidatePath(WHOLESALE_BASE_PATH)
+    revalidatePath(`${WHOLESALE_BASE_PATH}/[slug]`, 'page')
+    revalidatePath(getWholesalePath(inventorySlug))
+    revalidatePath(CLEARANCE_PATH)
     revalidatePath('/market')
     revalidatePath('/market/[slug]', 'page')
     revalidatePath('/brand')

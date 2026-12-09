@@ -15,6 +15,7 @@ import {
   productTypeOptions,
 } from '@/lib/admin-inventory'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { WHOLESALE_BASE_PATH } from '@/lib/site'
 import {
   adminSessionCookieName,
   buildBackofficeLoginRedirect,
@@ -236,8 +237,8 @@ export default async function SubmitStockPage({
               <Link href="/admin/submissions" className="font-medium text-teal-DEFAULT hover:underline">
                 去审核队列
               </Link>
-              <Link href="/inventory" className="font-medium text-muted hover:text-teal-DEFAULT hover:underline">
-                查看前台库存
+              <Link href={WHOLESALE_BASE_PATH} className="font-medium text-muted hover:text-teal-DEFAULT hover:underline">
+                查看前台批发页
               </Link>
             </div>
           </div>

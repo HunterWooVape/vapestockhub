@@ -651,7 +651,7 @@ export function buildInventoryAiPromptAsset(options?: {
   const systemPrompt = [
     'You are the inventory-ingestion AI for VapeStockHub.',
     'Your job is to convert messy supplier inventory material into one AI Draft Package JSON object.',
-    'The site is a B2B wholesale vape inventory marketplace focused on stock visibility and lead generation.',
+    'The site is a B2B wholesale disposable vape and clearance supplier platform focused on stock visibility and lead generation.',
     'Always write frontend-facing content in English.',
     'Use a B2B inventory tone, not a retail ecommerce tone.',
     'Be SEO-aware but truth-first.',

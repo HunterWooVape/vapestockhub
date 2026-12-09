@@ -6,9 +6,13 @@ import { getPublicInventory } from '@/lib/public-inventory'
 import { siteConfig } from '@/lib/site'
 
 export const metadata = {
-  title: 'Wholesale Vape Inventory by Target Market | VapeStockHub',
+  title: 'Wholesale Disposable Vapes by Region | VapeStockHub',
   alternates: { canonical: `${siteConfig.url}/market` },
-  description: 'Browse wholesale vape inventory by target market. Review available and past lots by brand, MOQ and warehouse, or request matching stock.',
+  robots: {
+    index: false,
+    follow: true,
+  },
+  description: 'Browse wholesale disposable vapes by region. Review available and sold-out listings by brand, MOQ, and warehouse.',
 }
 
 export default async function MarketIndexPage() {
@@ -20,10 +24,10 @@ export default async function MarketIndexPage() {
     <main className="min-h-screen py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto flex flex-col gap-8">
       <div className="bg-surface border border-border rounded-2xl p-8 sm:p-12 text-center">
         <h1 className="text-3xl md:text-5xl font-bold text-foreground mb-4">
-          Browse Wholesale Inventory by <span className="text-teal-DEFAULT">Target Market</span>
+          Wholesale Disposable Vapes by <span className="text-teal-DEFAULT">Region</span>
         </h1>
         <p className="text-lg text-muted max-w-2xl mx-auto">
-          Select your target market to review available and past wholesale lots.
+          Select a region to review available and sold-out wholesale listings.
         </p>
       </div>
 
@@ -44,16 +48,16 @@ export default async function MarketIndexPage() {
                 </span>
               </div>
               <p className="text-muted">
-                Wholesale inventory for {market.label} buyers. Review warehouse locations and confirm destination requirements.
+                Wholesale disposable vapes for {market.label} buyers. Compare warehouse locations and confirm requirements on inquiry.
               </p>
             </Link>
           ))}
         </div>
       ) : (
         <div className="rounded-xl border border-border bg-surface p-8 text-center">
-          <h2 className="text-2xl font-bold text-foreground">Markets are being prepared</h2>
+          <h2 className="text-2xl font-bold text-foreground">No regional pages listed</h2>
           <p className="mx-auto mt-3 max-w-2xl text-muted">
-            We are organizing market-focused inventory coverage. Check back after target-market tags are assigned to active listings.
+            Browse all wholesale disposable vapes by warehouse and brand instead.
           </p>
         </div>
       )}
