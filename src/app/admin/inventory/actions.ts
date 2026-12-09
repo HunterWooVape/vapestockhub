@@ -9,7 +9,7 @@ import { adminSessionCookieName, getBackofficeRole, normalizeBackofficeReturnTo 
 import { inventoryPublishIssues, readInventoryEntry } from '@/lib/inventory-entry'
 import { hasInventoryImageSignature, inventoryImageBucket, inventoryImageKey, inventoryImageMaxBytes, inventoryImageTypes, isInventoryImageType } from '@/lib/inventory-main-image'
 import type { InventoryRecord } from '@/lib/inventory'
-import { CLEARANCE_PATH, WHOLESALE_BASE_PATH } from '@/lib/site'
+import { revalidateInventoryRoutes } from '@/lib/admin-revalidation'
 
 export type InventorySaveResult = { errors: string[] }
 
@@ -77,8 +77,7 @@ export async function saveInventoryEntry(_previous: InventorySaveResult, data: F
     const oldCleanup = await bucket.remove([previousImageKey])
     if (oldCleanup.error) console.warn('[inventory-media] replaced image cleanup failed:', previousImageKey, oldCleanup.error.message)
   }
-  for (const path of ['/', '/admin', WHOLESALE_BASE_PATH, CLEARANCE_PATH, '/brand', '/market', '/price', '/sitemap.xml']) revalidatePath(path)
-  for (const path of [`${WHOLESALE_BASE_PATH}/[slug]`, '/brand/[slug]', '/market/[slug]', '/price/[slug]']) revalidatePath(path, 'page')
+  revalidateInventoryRoutes(slug)
   revalidatePath(`/admin/edit/${id}`)
   const returnTo = normalizeBackofficeReturnTo(String(data.get('return_to') ?? ''))
   const query = new URLSearchParams({ success: values.status === 'active' ? 'inventory-published' : 'inventory-updated' })
