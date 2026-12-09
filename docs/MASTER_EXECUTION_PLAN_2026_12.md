@@ -1,8 +1,9 @@
 # VapeStockHub 全面重构执行开发方案与后期规划
 
 > **文档角色**：本项目当前唯一对齐基线（SSOT）。涵盖 **架构决策、三阶段开发执行清单、Agent 自动化 Skill 与 SOP 体系、SEO 关键词矩阵、运营增长闭环与 MVP 结案标准**。
-> **更新日期**：2026-12-08
+> **更新日期**：2026-12-09（Semrush 实测校准 + UX/DX/AX 设计铁律已拍板）
 > **北极星指标**：**每周有效 B2B 询盘数（Valid Inquiries / Week）**
+> **第一设计律（全站 & 后台通用）**：**砍掉标语、提示文字和次要标签。如果一个页面非得靠这些东西才看得懂，那就去改布局。每个决定都要同时提升用户体验（UX）、开发者体验（DX）和智能体体验（AX），且不能弄坏任何现有功能。**
 
 ---
 
@@ -127,13 +128,40 @@
 
 ---
 
-## 4. 下一阶段专项改造待办（已立项排队）
+## 4. 下一阶段专项改造待办（已拍板排期 · 分会话执行）
 
-1. **后台管理系统（`/admin`）全面重构优化**（2026-12-09 实测立项）：
-   - 精简重构列表页与编辑页：弱化/收起已废弃的 `Market` 及历史冗余字段，突出 `Draft / Live / On Request / Sold` 状态流转与一键标售罄；
-   - 衔接 Agent-First 工作流：编辑页强化 Dark Studio 主图预览、`on_request` ↔ `detailed` 快速升级、参考口味直观展示，以及发布后一键复制 TG/WA 群发话术；
-   - 顺手改善后台视觉层次、表单体验与运营效率（如常用筛选、快捷复制直链、询盘线索看板）。
-2. **核心路径 SEO 重塑（`/inventory` 改名专题）**：
-   - 在大批量新货铺开收录前统一评估更贴合 Vape B2B 搜索意图的路径（如 `/stock`、`/clearance` 或 `/wholesale`），配套旧 `/inventory/:path*` 全量 `301` 永久重定向与 canonical/sitemap 同步。
-3. **S2 独立评测媒体白名单扩充**：随后续补充持续录入 `vape-stock-intake` Skill 与 SOP。
-4. **Grok 二轮复验 3 条极细 P2 微瑕**：顺手收口非标准 loopback URL 兜底、售罄全 `on_request` 平替副标题、`$5–$8` 文案口径。
+> **协作机制**：总规划与架构拍板固定在「框架总讨论」会话维护；每项重执行任务（SEO 改造、后台重构、批量铺货）分别在独立新会话开展，防止上下文污染。
+
+### 4.1 【优先 · 新会话 #1】SEO URL / 关键词体系调整 + 全站文案极简化改造（2026-12-09 Semrush 实测拍板）
+
+- **Semrush 实测依据（US + Global + SERP 核验）**：
+  - `vape inventory` / `vape closeout` / `vape overstock` / `vape lots` / `vape surplus` 搜索量均为 `0`；
+  - `vape stock`（480 US / 1.2K Global）在 Google SERP 前 3 全部为 **纳斯达克股票代码 `VAPE`**（金融意图，禁止作为主路径或核心 SEO 词）；
+  - 真实 B2B 流量与蓝海机会高度集中在 **`wholesale` / `bulk` / `cheap` / `clearance` / `discount` / `supplier`**：
+    - `vape wholesale`（US 5,400 / Global 9,300）、`vape wholesale usa`（5,400, KD 37%）、`wholesale vapes`（3,600, KD 38%）、`bulk vapes`（1,000, KD 32%）；
+    - 超低难度蓝海：`wholesale disposable vapes`（US 590 / Global 850, **KD 3%**）、`cheap disposable vapes`（1,300, **KD 18%**）、`clearance disposable vapes`（US 110 / Global 180, **KD 1%**）、`discount disposable vapes`（110, **KD 16%**）、`vape supplier`（480, **KD 11%**）、`geek bar wholesale`（1,000, **KD 16%**）、`foger vape wholesale`（140, **KD 5%**）、`raz vape wholesale`（90, **KD 2%**）。
+- **已拍板 URL 与路由架构**：
+  1. **主列表与详情路径切换**：`/inventory` → **`/wholesale`**，`/inventory/[slug]` → **`/wholesale/[slug]`**；
+  2. **无损 301 重定向**：在 `next.config.ts` 为 `/inventory` 与 `/inventory/:slug` 配置 `permanent: true` 永久重定向，100% 承接 42 条历史 `sold` 与现有活货权重；
+  3. **新增顶级清仓专题页 `/clearance`**：聚合展示所有 `is_urgent_clearance = true` **或** 公开单价 `< $3` 的在售货盘（覆盖急清控盘询价货与低价清仓货），主攻 `clearance disposable vapes` / `clearance vapes` / `cheap disposable vapes`；保留 `/price/under-3`（及 `/price/[slug]`）作纯价格带筛选页；
+  4. **彻底退出 `/market` 权重分配**：从 `sitemap.ts` 移出 `/market` 与 `/market/[slug]` 并设为 `noindex, follow`（路由仍保 200 不 404）；
+  5. **路由常量化（DX/AX）**：抽取统一路径常量（如 `WHOLESALE_BASE_PATH = '/wholesale'`），清理散落的 169 处 `/inventory` 硬编码，并同步更新 `sitemap.ts`、`canonical`、JSON-LD、`scripts/smoke-test.js`、`scripts/intake-draft.ts` 与 `.agents/skills/vape-stock-intake/SKILL.md`。
+- **全站文案精简与 UX/DX/AX 原则**：
+  - 全面替换 `layout.tsx`、导航、Footer、首页、列表、详情、品牌/价格/清仓/指南页中的冷门词 `inventory` / `marketplace` 为自然 B2B 行业词（`Wholesale` / `Bulk` / `Clearance` / `Supplier` / `Warehouse`）；
+  - **严格砍掉标语、提示文字和次要标签**：靠版式层级与硬数据（型号、口数、仓位、数量/单价、主 CTA）自解释，零废话、零重复徽标；
+  - 顺手收口 Grok 二轮 3 条微瑕（`resolvePublicBroadcastSiteUrl` URL 解析加固、售罄全 `on_request` 平替副标题、`$5 to $8` 文案口径）。
+
+### 4.2 【次优先 · 新会话 #2】后台管理系统（`/admin`）全面重构优化
+
+- **痛点**：现有 `src/app/admin/page.tsx`（926 行）围绕旧“供应商前台提报 + 人工搬砖”设计，冗余提示与废弃字段过多，未适配 Agent-First 工作流。
+- **改造蓝图（UX + DX + AX）**：
+  - 砍掉冗长提示文字与次要标签，围绕 `Draft 待发 / Live 在售 / Sold 售罄 / All` 清晰分栏重构工作台；
+  - 拆分巨型单文件为职责清晰的模块，废弃 `Market` 等低频字段收纳折叠；
+  - 编辑审校页所见即所得预览 Dark Studio 1:1 主图、支持 `on_request` ↔ `detailed` 快速切换与一键 `Publish` / `Mark Sold`；
+  - 发布成功后内嵌最新 `/wholesale/[slug]` 链接的 TG/WA 群发话术一键复制；附极简 `Leads` 近期询盘概览；保留既有鉴权、脱敏视图与与 `intake-draft.ts` 共享的数据契约。
+
+### 4.3 【日常独立会话】持续铺活货 & MVP 结案收尾
+
+- **铺货**：先人工发布待审草稿 `WAKA Ghost 24K`，再通过独立上新会话滚动上新至 `5+` 条真实活货；任一货仓达 `>= 5` 条在售即开启 `/warehouse/[slug]`；
+- **MVP 正式结案补齐**：完成 1 次真实前后台 + TG/WA 点击 `leads` 入库实测、配置生产数据库私有定时自动备份、补齐运营闭环（复核节奏 / 有效询盘口径 / 周复盘模板）；
+- **内容与评测源扩充**：博客指南从 3 篇扩到 5 篇；S2 独立评测媒体白名单随后续补充录入 Skill 与 SOP。
