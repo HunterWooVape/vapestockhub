@@ -95,6 +95,12 @@ export default function InventoryEntryForm({
   const [title, setTitle] = useState(item?.title ?? '')
   const [rows, setRows] = useState<StockRow[]>(() => initialRows(item))
   const [quantity, setQuantity] = useState(item?.quantity == null ? '' : String(item.quantity))
+  const [price, setPrice] = useState(item?.price && item.price > 0 ? String(item.price) : '')
+  const [moq, setMoq] = useState(item?.moq != null && item.moq > 0 ? String(item.moq) : '')
+  const [contactVisibility, setContactVisibility] = useState<'public' | 'contact_required'>(
+    item?.contact_visibility ?? 'contact_required'
+  )
+  const [moqPublic, setMoqPublic] = useState(item ? item.moq_public !== false : false)
   const [stockMode, setStockMode] = useState<'detailed' | 'on_request'>(
     item?.stock_mode ?? 'detailed'
   )
@@ -175,6 +181,28 @@ export default function InventoryEntryForm({
       if (apply && (!conflict || replace)) setParameters(packet.parameters)
     }
     return found
+  }
+
+  const hasRowTotalMismatch = rows.length > 0 && Number(quantity) !== stockTotal(rows)
+  const hasOnRequestCarryover =
+    stockMode === 'on_request' &&
+    Boolean(
+      rows.length > 0 ||
+        quantity !== '' ||
+        price !== '' ||
+        moq !== '' ||
+        contactVisibility === 'public' ||
+        moqPublic
+    )
+
+  function clearOnRequestCarryover() {
+    setRows([])
+    setQuantity('')
+    setPrice('')
+    setMoq('')
+    setContactVisibility('contact_required')
+    setMoqPublic(false)
+    setLocalError('')
   }
 
   function closePreview() {
@@ -341,7 +369,7 @@ export default function InventoryEntryForm({
           </>
         )}
       </div>
-      {rows.length > 0 && Number(quantity) !== stockTotal(rows) && (
+      {hasRowTotalMismatch && (
         <p role="status" className="text-xs font-medium text-amber-300">
           明细合计与总量不一致，请同步总量后保存。
         </p>
@@ -605,31 +633,42 @@ export default function InventoryEntryForm({
         <Section title="库存模式与仓位报价" id="stock-data">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs font-medium text-muted">库存模式</span>
-            <div className="inline-flex rounded-lg border border-border bg-background p-1">
-              <button
-                type="button"
-                aria-pressed={stockMode === 'detailed'}
-                onClick={() => setStockMode('detailed')}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                  stockMode === 'detailed'
-                    ? 'bg-teal-DEFAULT text-background'
-                    : 'text-muted hover:text-foreground'
-                }`}
-              >
-                有库存明细 (detailed)
-              </button>
-              <button
-                type="button"
-                aria-pressed={stockMode === 'on_request'}
-                onClick={() => setStockMode('on_request')}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                  stockMode === 'on_request'
-                    ? 'bg-sky-400 text-background'
-                    : 'text-muted hover:text-foreground'
-                }`}
-              >
-                库存需询问 (on_request)
-              </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {hasOnRequestCarryover && (
+                <button
+                  type="button"
+                  onClick={clearOnRequestCarryover}
+                  className="rounded-md border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 text-xs font-medium text-amber-200 hover:bg-amber-400/20"
+                >
+                  清空明细与公开报价
+                </button>
+              )}
+              <div className="inline-flex rounded-lg border border-border bg-background p-1">
+                <button
+                  type="button"
+                  aria-pressed={stockMode === 'detailed'}
+                  onClick={() => setStockMode('detailed')}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    stockMode === 'detailed'
+                      ? 'bg-teal-DEFAULT text-background'
+                      : 'text-muted hover:text-foreground'
+                  }`}
+                >
+                  有库存明细 (detailed)
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={stockMode === 'on_request'}
+                  onClick={() => setStockMode('on_request')}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    stockMode === 'on_request'
+                      ? 'bg-sky-400 text-background'
+                      : 'text-muted hover:text-foreground'
+                  }`}
+                >
+                  库存需询问 (on_request)
+                </button>
+              </div>
             </div>
           </div>
 
@@ -658,7 +697,8 @@ export default function InventoryEntryForm({
                 type="number"
                 min="0.01"
                 step="0.01"
-                defaultValue={item?.price && item.price > 0 ? item.price : ''}
+                value={price}
+                onChange={(event) => setPrice(event.target.value)}
                 className={input}
               />
             </Field>
@@ -668,7 +708,8 @@ export default function InventoryEntryForm({
                 type="number"
                 min="1"
                 step="1"
-                defaultValue={item?.moq ?? ''}
+                value={moq}
+                onChange={(event) => setMoq(event.target.value)}
                 className={input}
               />
             </Field>
@@ -677,12 +718,31 @@ export default function InventoryEntryForm({
           {stockMode === 'detailed' ? (
             <div className="space-y-4">{stockTableContent}</div>
           ) : (
-            <details className="rounded-lg border border-border bg-background/40 p-3.5">
-              <summary className="cursor-pointer text-xs font-medium text-muted hover:text-foreground">
-                口味明细表（on_request 模式下前台不公开）
-              </summary>
-              <div className="mt-3 space-y-4">{stockTableContent}</div>
-            </details>
+            <div className="space-y-3">
+              {hasRowTotalMismatch && (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs text-amber-200"
+                >
+                  <span>
+                    当前仍有 {rows.length} 行口味明细（合计 {stockTotal(rows).toLocaleString()}），与总量不一致将无法保存。
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setRows([])}
+                    className="rounded border border-amber-400/40 px-2 py-0.5 font-medium hover:bg-amber-400/20"
+                  >
+                    仅清空明细
+                  </button>
+                </div>
+              )}
+              <details className="rounded-lg border border-border bg-background/40 p-3.5">
+                <summary className="cursor-pointer text-xs font-medium text-muted hover:text-foreground">
+                  口味明细表（on_request 模式下前台不公开）
+                </summary>
+                <div className="mt-3 space-y-4">{stockTableContent}</div>
+              </details>
+            </div>
           )}
 
           <Field label="公开库存说明">
@@ -700,7 +760,12 @@ export default function InventoryEntryForm({
             <Field label="价格公开方式">
               <select
                 name="contact_visibility"
-                defaultValue={item?.contact_visibility ?? 'contact_required'}
+                value={contactVisibility}
+                onChange={(event) =>
+                  setContactVisibility(
+                    event.target.value === 'public' ? 'public' : 'contact_required'
+                  )
+                }
                 className={input}
               >
                 <option value="contact_required">控盘询价 (contact_required)</option>
@@ -738,7 +803,8 @@ export default function InventoryEntryForm({
               <input
                 name="moq_public"
                 type="checkbox"
-                defaultChecked={item ? item.moq_public !== false : false}
+                checked={moqPublic}
+                onChange={(event) => setMoqPublic(event.target.checked)}
                 className="accent-[#22C7A9]"
               />
               公开显示 MOQ

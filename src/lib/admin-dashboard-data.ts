@@ -6,6 +6,7 @@ import type { InventoryRecord } from '@/lib/inventory'
 import { createAdminClient } from '@/lib/supabase/admin'
 import {
   countInventoryByStatus,
+  getUniqueSortedStrings,
   type AdminInventoryCounts,
   type AdminStatusFilter,
   type LeadSummaryRow,
@@ -43,6 +44,7 @@ export type AdminInventoryListRow = Pick<
 
 export type AdminDashboardData = {
   serviceKeyReady: boolean
+  loadError: string | null
   inventoryRows: AdminInventoryListRow[]
   totalItems: number
   totalPages: number
@@ -53,9 +55,13 @@ export type AdminDashboardData = {
   recentLeads: LeadSummaryRow[]
 }
 
-function getUniqueValues(values: Array<string | null | undefined>) {
-  return Array.from(new Set(values.map((value) => value?.trim()).filter(Boolean) as string[]))
-    .sort((left, right) => left.localeCompare(right))
+const EMPTY_COUNTS: AdminInventoryCounts = {
+  draft: 0,
+  active: 0,
+  sold: 0,
+  reserved: 0,
+  expired: 0,
+  all: 0,
 }
 
 export async function loadAdminDashboardData({
@@ -69,8 +75,20 @@ export async function loadAdminDashboardData({
 }): Promise<AdminDashboardData> {
   const serviceKeyReady = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY)
   const supabase = createAdminClient()
+
   if (!supabase) {
-    throw new Error('后台数据库配置缺失。')
+    return {
+      serviceKeyReady,
+      loadError: null,
+      inventoryRows: [],
+      totalItems: 0,
+      totalPages: 1,
+      currentPage: 1,
+      counts: EMPTY_COUNTS,
+      pendingSubmissionsCount: 0,
+      leads7dCount: 0,
+      recentLeads: [],
+    }
   }
 
   let listCountQuery = supabase
@@ -105,11 +123,11 @@ export async function loadAdminDashboardData({
   const sevenDaysAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
 
   const [
-    { count: matchedCount },
-    { data: allMetaRows },
-    { count: pendingSubmissionsCount },
-    { data: recentLeadsData },
-    { count: leads7dCount },
+    { count: matchedCount, error: countError },
+    { data: allMetaRows, error: metaError },
+    { count: pendingSubmissionsCount, error: submissionsError },
+    { data: recentLeadsData, error: leadsError },
+    { count: leads7dCount, error: leads7dError },
   ] = await Promise.all([
     listCountQuery,
     supabase.from('inventory').select('status, brand, market'),
@@ -135,11 +153,25 @@ export async function loadAdminDashboardData({
   const from = (currentPage - 1) * ADMIN_ITEMS_PER_PAGE
   const to = from + ADMIN_ITEMS_PER_PAGE - 1
 
-  const { data: pagedInventory } = await listDataQuery.range(from, to)
+  const { data: pagedInventory, error: listError } = await listDataQuery.range(from, to)
 
+  const queryErrors = [
+    countError,
+    metaError,
+    listError,
+    submissionsError,
+    leadsError,
+    leads7dError,
+  ].filter(Boolean)
+
+  if (queryErrors.length > 0) {
+    console.error('[admin-dashboard-data] Supabase query error:', queryErrors[0]?.message)
+  }
+
+  const inventoryFailed = Boolean(countError || metaError || listError)
   const counts = countInventoryByStatus(allMetaRows ?? [])
-  const knownBrands = getUniqueValues((allMetaRows ?? []).map((item) => item.brand))
-  const knownMarkets = getUniqueValues((allMetaRows ?? []).map((item) => item.market))
+  const knownBrands = getUniqueSortedStrings((allMetaRows ?? []).map((item) => item.brand))
+  const knownMarkets = getUniqueSortedStrings((allMetaRows ?? []).map((item) => item.market))
 
   const inventoryRows: AdminInventoryListRow[] = (pagedInventory ?? []).map((item) => ({
     ...item,
@@ -151,7 +183,7 @@ export async function loadAdminDashboardData({
         productType: item.product_type,
         pricingMode: item.pricing_mode ?? 'exact_price',
         pricingNote: item.pricing_note ?? '',
-        price: item.price,
+        price: item.price ?? 0,
         quantity: item.quantity ?? 0,
         moq: item.moq ?? 0,
         market: item.market,
@@ -172,6 +204,7 @@ export async function loadAdminDashboardData({
 
   return {
     serviceKeyReady,
+    loadError: inventoryFailed ? '库存数据加载失败，请刷新或检查数据库连接。' : null,
     inventoryRows,
     totalItems,
     totalPages,

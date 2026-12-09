@@ -130,6 +130,15 @@ export default async function AdminPage({
         </div>
       )}
 
+      {dashboard.loadError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-status-error/40 bg-status-error/10 px-4 py-3 text-sm text-foreground"
+        >
+          {dashboard.loadError}
+        </div>
+      )}
+
       <AdminInventorySection
         rows={dashboard.inventoryRows}
         counts={dashboard.counts}

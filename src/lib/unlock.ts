@@ -171,15 +171,29 @@ export function serializeBackofficeLoginGuard(guard: BackofficeLoginGuard) {
 export function normalizeBackofficeReturnTo(value?: string | null) {
   const trimmedValue = value?.trim()
 
-  if (!trimmedValue || !trimmedValue.startsWith('/') || trimmedValue.startsWith('//')) {
+  if (
+    !trimmedValue ||
+    !trimmedValue.startsWith('/') ||
+    trimmedValue.startsWith('//') ||
+    trimmedValue.includes('\\')
+  ) {
     return null
   }
 
   try {
-    // 只允许站内相对路径，避免开放跳转。
+    // 只允许站内相对路径，避免开放跳转（含 /\\evil.com、/%2f%2fevil.com 等协议相对变体）。
     const parsedUrl = new URL(trimmedValue, 'http://backoffice.local')
 
     if (parsedUrl.origin !== 'http://backoffice.local') {
+      return null
+    }
+
+    const normalizedPath = decodeURIComponent(parsedUrl.pathname)
+    if (
+      !parsedUrl.pathname.startsWith('/') ||
+      parsedUrl.pathname.startsWith('//') ||
+      normalizedPath.startsWith('//')
+    ) {
       return null
     }
 

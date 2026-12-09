@@ -14,7 +14,12 @@ import type { InventoryRecord } from '@/lib/inventory'
 import { getWholesalePath } from '@/lib/routes'
 import { siteConfig } from '@/lib/site'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { adminSessionCookieName, getBackofficeRole, normalizeBackofficeReturnTo } from '@/lib/unlock'
+import {
+  adminSessionCookieName,
+  buildBackofficeLoginRedirect,
+  getBackofficeRole,
+  normalizeBackofficeReturnTo,
+} from '@/lib/unlock'
 import DeleteButton from './DeleteButton'
 
 export const dynamic = 'force-dynamic'
@@ -30,7 +35,7 @@ export default async function EditInventoryPage({
   const { id } = await params
   const query = await searchParams
   const role = getBackofficeRole((await cookies()).get(adminSessionCookieName)?.value)
-  if (!role) redirect('/admin')
+  if (!role) redirect(buildBackofficeLoginRedirect(`/admin/edit/${id}`))
 
   const client = createAdminClient()
   if (!client) redirect('/admin?error=missing-service-role-key')

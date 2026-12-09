@@ -12,6 +12,7 @@ import {
 import {
   buildAdminPageRedirect,
   getAdminPageNumber,
+  getUniqueSortedStrings,
   normalizeAdminSearchQuery,
   parseAdminStatusFilter,
 } from '@/lib/admin-dashboard'
@@ -68,11 +69,6 @@ function getAdminCookieOptions() {
 
 function getRetryAfterSeconds(lockedUntil: number) {
   return Math.max(1, Math.ceil((lockedUntil - Date.now()) / 1000))
-}
-
-function getUniqueValues(values: Array<string | null | undefined>) {
-  return Array.from(new Set(values.map((value) => value?.trim()).filter(Boolean) as string[]))
-    .sort((left, right) => left.localeCompare(right))
 }
 
 export async function loginAction(formData: FormData) {
@@ -200,8 +196,8 @@ export async function updateStatusAction(formData: FormData) {
 
   if (status === 'active') {
     const { data: options } = await adminClient.from('inventory').select('brand, market')
-    const knownBrands = getUniqueValues((options ?? []).map((entry) => entry.brand))
-    const knownMarkets = getUniqueValues((options ?? []).map((entry) => entry.market))
+    const knownBrands = getUniqueSortedStrings((options ?? []).map((entry) => entry.brand))
+    const knownMarkets = getUniqueSortedStrings((options ?? []).map((entry) => entry.market))
 
     const report = getInventoryQualityReport(
       {
@@ -213,7 +209,7 @@ export async function updateStatusAction(formData: FormData) {
           ? item.pricing_mode
           : 'exact_price',
         pricingNote: item.pricing_note ?? '',
-        price: item.price,
+        price: item.price ?? 0,
         quantity: item.quantity ?? 0,
         moq: item.moq ?? 0,
         market: item.market,

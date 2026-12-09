@@ -1,8 +1,9 @@
-import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
+import { getUniqueSortedStrings } from '@/lib/admin-dashboard'
+import { revalidateInventoryRoutes } from '@/lib/admin-revalidation'
 import {
   contactVisibilityOptions,
   convertAiDraftPackageToInventoryDraft,
@@ -15,7 +16,6 @@ import {
   parseInventoryAiDraftPackage,
 } from '@/lib/admin-inventory'
 import { toSlug } from '@/lib/inventory'
-import { CLEARANCE_PATH, getWholesalePath, WHOLESALE_BASE_PATH } from '@/lib/site'
 import { createAdminClient } from '@/lib/supabase/admin'
 import {
   adminSessionCookieName,
@@ -50,11 +50,6 @@ function getSingleParam(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value
 }
 
-function getUniqueValues(values: Array<string | null | undefined>) {
-  return Array.from(new Set(values.map((value) => value?.trim()).filter(Boolean) as string[]))
-    .sort((left, right) => left.localeCompare(right))
-}
-
 function getSelectedValue<T extends readonly string[]>(
   value: string,
   options: T,
@@ -74,25 +69,6 @@ function buildToolsPageRedirect(params: Record<string, string | null | undefined
 
   const queryString = searchParams.toString()
   return queryString ? `/admin/tools?${queryString}` : '/admin/tools'
-}
-
-function revalidateInventoryRoutes(slug?: string) {
-  revalidatePath('/admin')
-  revalidatePath('/admin/tools')
-  revalidatePath(WHOLESALE_BASE_PATH)
-  revalidatePath(`${WHOLESALE_BASE_PATH}/[slug]`, 'page')
-  revalidatePath(CLEARANCE_PATH)
-  revalidatePath('/market')
-  revalidatePath('/market/[slug]', 'page')
-  revalidatePath('/brand')
-  revalidatePath('/brand/[slug]', 'page')
-  revalidatePath('/price')
-  revalidatePath('/price/[slug]', 'page')
-  revalidatePath('/sitemap.xml')
-
-  if (slug) {
-    revalidatePath(getWholesalePath(slug))
-  }
 }
 
 async function buildUniqueInventorySlug(
@@ -146,8 +122,8 @@ export default async function AdminToolsPage({
   const supabase = createAdminClient()
   if (!supabase) redirect('/admin?error=missing-service-role-key')
   const { data: inventoryOptions } = await supabase.from('inventory').select('brand, market')
-  const knownBrands = getUniqueValues((inventoryOptions ?? []).map((item) => item.brand))
-  const knownMarkets = getUniqueValues((inventoryOptions ?? []).map((item) => item.market))
+  const knownBrands = getUniqueSortedStrings((inventoryOptions ?? []).map((item) => item.brand))
+  const knownMarkets = getUniqueSortedStrings((inventoryOptions ?? []).map((item) => item.market))
   const successMessage = success ? successMessages[success] : null
   const errorMessage = error ? errorMessages[error] : null
   const serviceKeyReady = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY)
@@ -224,7 +200,7 @@ export default async function AdminToolsPage({
       is_urgent_clearance: false,
     })
 
-    revalidateInventoryRoutes(slug)
+    revalidateInventoryRoutes(slug, ['/admin/tools'])
     redirect('/admin/tools?success=ai-draft-imported')
   }
 

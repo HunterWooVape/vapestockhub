@@ -1,6 +1,7 @@
 import { inventoryStatusOptions } from './admin-inventory'
 import type { InventoryRecord } from './inventory'
 import { generateChannelBroadcasts, type IntakeDraftDbPayload } from './inventory-intake'
+import { publicMoq } from './inventory-public-fields'
 
 export const ADMIN_PRIMARY_TABS = ['draft', 'active', 'sold', 'all'] as const
 export const ADMIN_STATUS_FILTERS = [...ADMIN_PRIMARY_TABS, 'reserved', 'expired'] as const
@@ -54,10 +55,16 @@ export function getSingleQueryParam(value?: string | string[]) {
 export function normalizeAdminSearchQuery(value?: string | string[]) {
   return (
     getSingleQueryParam(value)
-      ?.replace(/[,%()]/g, ' ')
+      ?.replace(/[,%()*\\]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 80) ?? ''
+  )
+}
+
+export function getUniqueSortedStrings(values: Array<string | null | undefined>) {
+  return Array.from(new Set(values.map((value) => value?.trim()).filter(Boolean) as string[])).sort(
+    (left, right) => left.localeCompare(right)
   )
 }
 
@@ -175,13 +182,19 @@ export function buildChannelBroadcastsForRecord(item: InventoryRecord, siteUrl: 
   const isOnRequest = stockMode === 'on_request'
   const hasNumericPrice = !isOnRequest && item.price !== null && item.price > 0
   const price = hasNumericPrice ? item.price : null
-  const pricingMode = price === null ? 'inquiry_only' : 'exact_price'
+  const pricingMode =
+    !isOnRequest && item.pricing_mode === 'exact_price' && price !== null
+      ? 'exact_price'
+      : 'inquiry_only'
   const contactVisibility =
-    !isOnRequest && item.contact_visibility === 'public' && price !== null
+    !isOnRequest &&
+    item.contact_visibility === 'public' &&
+    pricingMode === 'exact_price' &&
+    price !== null
       ? 'public'
       : 'contact_required'
-  const moq = !isOnRequest && item.moq !== null && item.moq > 0 ? item.moq : null
-  const moqPublic = !isOnRequest && item.moq_public !== false && moq !== null
+  const moq = publicMoq(item)
+  const moqPublic = moq !== null
 
   const payload: IntakeDraftDbPayload = {
     title: item.title,
@@ -229,15 +242,22 @@ export function formatLeadChannelLabel(channel: string) {
   return channel.toUpperCase() || '—'
 }
 
+const LEAD_TIME_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Shanghai',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+})
+
 export function formatLeadTime(isoString: string | null) {
   if (!isoString) return '—'
   const date = new Date(isoString)
   if (Number.isNaN(date.getTime())) return '—'
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  const hours = String(date.getHours()).padStart(2, '0')
-  const minutes = String(date.getMinutes()).padStart(2, '0')
-  return `${month}-${day} ${hours}:${minutes}`
+  const parts = LEAD_TIME_FORMATTER.formatToParts(date)
+  const map = new Map(parts.map((part) => [part.type, part.value]))
+  return `${map.get('month')}-${map.get('day')} ${map.get('hour')}:${map.get('minute')}`
 }
 
 export function countRecentLeads(

@@ -25,11 +25,6 @@ export default function AdminLoginForm({
             {errorMessage}
           </div>
         )}
-        {returnTo && (
-          <div className="rounded-xl border border-teal-DEFAULT/30 bg-teal-DEFAULT/10 px-4 py-3 text-sm text-foreground">
-            登录后将跳转到目标后台页面。
-          </div>
-        )}
         <form action={loginAction} className="space-y-4">
           {returnTo && <input type="hidden" name="return_to" value={returnTo} />}
           <input

@@ -15,6 +15,7 @@ import {
   parseAdminStatusFilter,
 } from '../src/lib/admin-dashboard'
 import type { InventoryRecord } from '../src/lib/inventory'
+import { normalizeBackofficeReturnTo } from '../src/lib/unlock'
 
 const baseRecord: InventoryRecord = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -168,7 +169,7 @@ test('lead formatting and 7-day counting work cleanly on valid and null inputs',
   assert.equal(formatLeadChannelLabel('telegram'), 'TG')
   assert.equal(formatLeadChannelLabel('whatsapp'), 'WA')
   assert.equal(formatLeadTime(null), '—')
-  assert.match(formatLeadTime('2026-12-09T08:05:00.000Z'), /^\d{2}-\d{2} \d{2}:\d{2}$/)
+  assert.equal(formatLeadTime('2026-12-09T08:05:00.000Z'), '12-09 16:05')
 
   const now = Date.parse('2026-12-09T12:00:00.000Z')
   assert.equal(
@@ -186,4 +187,27 @@ test('lead formatting and 7-day counting work cleanly on valid and null inputs',
   )
 
   assert.equal(formatBlockingIssueShort('image-required'), '缺真实主图')
+})
+
+test('normalizeBackofficeReturnTo rejects backslash and encoded protocol-relative open redirects', () => {
+  assert.equal(normalizeBackofficeReturnTo('/admin/edit/123?tab=1'), '/admin/edit/123?tab=1')
+  assert.equal(normalizeBackofficeReturnTo('//evil.com'), null)
+  assert.equal(normalizeBackofficeReturnTo('/\\evil.com'), null)
+  assert.equal(normalizeBackofficeReturnTo('/%2f%2fevil.com'), null)
+  assert.equal(normalizeBackofficeReturnTo('https://evil.com/admin'), null)
+})
+
+test('buildChannelBroadcastsForRecord never exposes price when pricing_mode is inquiry_only even if contact_visibility is public', () => {
+  const inquiryWithStoredPrice: InventoryRecord = {
+    ...baseRecord,
+    pricing_mode: 'inquiry_only',
+    contact_visibility: 'public',
+    price: 2.99,
+  }
+  const broadcast = buildChannelBroadcastsForRecord(
+    inquiryWithStoredPrice,
+    'https://www.vapestockhub.com'
+  )
+  assert.doesNotMatch(broadcast.telegram, /2\.99/)
+  assert.match(broadcast.telegram, /Direct Inquiry Price/)
 })

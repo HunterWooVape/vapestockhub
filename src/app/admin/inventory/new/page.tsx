@@ -5,14 +5,14 @@ import { redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 
 import InventoryEntryForm from '@/components/inventory/InventoryEntryForm'
-import { adminSessionCookieName, getBackofficeRole } from '@/lib/unlock'
+import { adminSessionCookieName, buildBackofficeLoginRedirect, getBackofficeRole } from '@/lib/unlock'
 
 export const metadata: Metadata = { title: '新建库存', robots: { index: false, follow: false } }
 export const dynamic = 'force-dynamic'
 
 export default async function NewInventory() {
   const role = getBackofficeRole((await cookies()).get(adminSessionCookieName)?.value)
-  if (role !== 'admin') redirect('/admin')
+  if (role !== 'admin') redirect(buildBackofficeLoginRedirect('/admin/inventory/new'))
 
   return (
     <main lang="zh-CN" className="mx-auto w-full max-w-5xl space-y-5 px-4 py-8 sm:px-6">
