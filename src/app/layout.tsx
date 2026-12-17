@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "./globals.css";
 import Header from "@/components/layout/Header";
@@ -8,10 +8,15 @@ import { siteConfig } from "@/lib/site";
 const gaMeasurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() || '';
 const googleSiteVerification = process.env.GOOGLE_SITE_VERIFICATION?.trim() || '';
 
+export const viewport: Viewport = {
+  themeColor: '#0B0F14',
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
   title: "VapeStockHub | Wholesale Disposable Vapes & Clearance Supplier",
   description: "B2B wholesale disposable vapes, clearance deals, and bulk warehouse stock for trade buyers.",
+  manifest: '/site.webmanifest',
   alternates: {
     canonical: '/',
   },
@@ -21,6 +26,11 @@ export const metadata: Metadata = {
     url: siteConfig.url,
     siteName: siteConfig.name,
     type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: "VapeStockHub | Wholesale Disposable Vapes & Clearance Supplier",
+    description: "B2B wholesale disposable vapes, clearance deals, and bulk warehouse stock for trade buyers.",
   },
   verification: googleSiteVerification
     ? {

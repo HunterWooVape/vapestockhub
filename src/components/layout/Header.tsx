@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Flame, Send } from 'lucide-react'
 
+import { VapeStockHubLogo } from '@/components/brand/VapeStockHubLogo'
 import {
   BLOG_BASE_PATH,
   BRAND_BASE_PATH,
@@ -13,13 +14,8 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border bg-background/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-DEFAULT">
-            <span className="text-lg font-extrabold text-background">V</span>
-          </div>
-          <span className="hidden text-lg font-extrabold tracking-tight sm:block">
-            VapeStock<span className="text-teal-DEFAULT">Hub</span>
-          </span>
+        <Link href="/" aria-label="VapeStockHub Home" className="inline-flex shrink-0 items-center">
+          <VapeStockHubLogo size="md" hideWordmarkOnMobile />
         </Link>
 
         <nav aria-label="Primary" className="hidden items-center gap-6 whitespace-nowrap md:flex lg:gap-7">

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <radialGradient id="vsh-glow" cx="76%" cy="20%" r="65%">
+      <stop offset="0%" stop-color="#22C7A9" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0B0F14" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#0B0F14"/>
+  <rect width="128" height="128" rx="28" fill="url(#vsh-glow)"/>
+  <rect x="1.5" y="1.5" width="125" height="125" rx="26.5" stroke="#22C7A9" stroke-opacity="0.24" stroke-width="3"/>
+  <g transform="translate(22, 28) scale(0.724)">
+    <path d="M 0 0 H 29 L 72.5 75 L 58 100 Z" fill="#FFFFFF"/>
+    <path d="M 77.25 66.81 L 63.44 43 C 72.5 25.5 84.5 0 107.5 0 H 116 Z" fill="#22C7A9"/>
+  </g>
+</svg>

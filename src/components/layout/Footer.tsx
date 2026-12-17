@@ -1,5 +1,6 @@
 import Link from 'next/link'
 
+import { VapeStockHubLogo } from '@/components/brand/VapeStockHubLogo'
 import {
   BLOG_BASE_PATH,
   BRAND_BASE_PATH,
@@ -16,13 +17,8 @@ export default function Footer() {
       <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
           <div className="space-y-4 md:col-span-2">
-            <Link href="/" className="flex items-center gap-2">
-              <div className="flex h-6 w-6 items-center justify-center rounded bg-teal-DEFAULT">
-                <span className="text-sm font-extrabold text-background">V</span>
-              </div>
-              <span className="text-lg font-extrabold tracking-tight">
-                VapeStock<span className="text-teal-DEFAULT">Hub</span>
-              </span>
+            <Link href="/" aria-label="VapeStockHub Home" className="inline-flex items-center">
+              <VapeStockHubLogo size="sm" />
             </Link>
             <p className="max-w-sm text-sm leading-6 text-muted">
               B2B wholesale disposable vapes and clearance deals across global warehouses. Direct Telegram and WhatsApp inquiry.

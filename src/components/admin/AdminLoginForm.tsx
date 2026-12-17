@@ -1,4 +1,5 @@
 import { loginAction } from '@/app/admin/actions'
+import { VapeStockHubLogo } from '@/components/brand/VapeStockHubLogo'
 
 type AdminLoginFormProps = {
   errorMessage: string | null
@@ -14,7 +15,10 @@ export default function AdminLoginForm({
   return (
     <main className="mx-auto min-h-screen max-w-md px-4 py-16">
       <div className="space-y-6 rounded-2xl border border-border bg-surface p-8">
-        <h1 className="text-3xl font-bold">后台登录</h1>
+        <div className="space-y-3">
+          <VapeStockHubLogo size="sm" />
+          <h1 className="text-3xl font-bold">后台登录</h1>
+        </div>
         {!signingReady && (
           <div className="rounded-xl border border-status-error/40 bg-status-error/10 px-4 py-3 text-sm text-foreground">
             缺少 `BACKOFFICE_SESSION_SECRET`，当前环境无法创建安全后台会话。
